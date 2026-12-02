@@ -1,0 +1,283 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LifeOS — Today&#39;s Briefing</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'emerald-green': '#10B981',
+        'on-emerald-green': '#002113',
+        'emerald-deep': '#006C49',
+        'emerald-tint': '#E5F5E9',
+        'soft-off-white': '#F8FAFC',
+        'crisp-white': '#FFFFFF',
+        'deep-slate': '#0F172A',
+        'slate-muted': '#565E74',
+        'slate-subtle': '#CBD5E1',
+        'slate-border': '#E2E8F0',
+        'slate-track': '#F1F5F9',
+        'amber-alert': '#B45309',
+        'amber-tint': '#FEF3C7',
+        'error': '#BA1A1A',
+        'error-tint': '#FEE2E2',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-soft-off-white text-deep-slate font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto px-page-margin pt-gutter-xl pb-28 flex flex-col gap-gutter-xl" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Header -->
+    <header class="flex items-start justify-between gap-gutter-md">
+      <div class="flex flex-col gap-gutter-xs">
+        <p data-design-text-token="label-sm" class="font-label text-label-sm text-slate-muted">Wednesday, Dec 2</p>
+        <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-deep-slate text-balance">
+          Good morning, Alex
+        </h1>
+      </div>
+      <button data-component-id="button-icon-circle" data-component-type="button" data-component-variant="icon" type="button" aria-label="Settings" class="w-10 h-10 rounded-full bg-crisp-white border border-slate-border text-slate-muted inline-flex items-center justify-center shrink-0 transition-colors duration-state-change ease-state-change hover:text-deep-slate hover:bg-slate-track focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-green">
+        <span class="material-symbols-outlined text-[20px]">settings</span>
+      </button>
+    </header>
+
+    <!-- Quick-Capture Input Bar -->
+    <form id="quick-capture-form" class="w-full" onsubmit="return false;">
+      <div class="relative flex items-center w-full rounded-full bg-crisp-white border border-slate-border shadow-[0_2px_12px_-2px_rgba(15,23,42,0.04)] focus-within:border-emerald-green focus-within:ring-2 focus-within:ring-emerald-tint transition-colors duration-state-change ease-state-change">
+        <label for="quick-capture-input" class="sr-only">Quick capture</label>
+        <input id="quick-capture-input" type="text" placeholder="Log anything: &#39;450 coffee&#39; or &#39;Mom bday 14 Nov&#39;" class="w-full min-h-12 pl-4 pr-12 py-3 rounded-full bg-transparent border-0 text-deep-slate font-body text-label-sm placeholder:text-slate-muted focus:ring-0 focus:outline-none">
+        <button id="quick-capture-submit" data-component-id="button-icon-accent" data-component-type="button" data-component-variant="icon" type="submit" aria-label="Log quick capture" class="w-9 h-9 rounded-full bg-emerald-green text-on-emerald-green absolute right-1.5 inline-flex items-center justify-center transition-colors duration-state-change ease-state-change hover:bg-emerald-deep hover:text-crisp-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-green">
+          <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: &#39;FILL&#39; 1;">auto_awesome</span>
+        </button>
+      </div>
+      <p id="quick-capture-feedback" data-design-text-token="label-sm" class="hidden pt-2 px-3 font-label text-label-sm text-emerald-deep"></p>
+    </form>
+
+    <main class="flex flex-col gap-gutter-xl">
+      <!-- Hero Card: Safe to Spend This Month -->
+      <section aria-label="Monthly spending summary">
+        <article data-component-id="card-hero-dark" data-component-type="card" data-component-variant="filled" class="w-full p-6 rounded-lg bg-deep-slate text-crisp-white shadow-[0_8px_24px_-4px_rgba(15,23,42,0.16)] flex flex-col gap-4">
+          <div class="flex items-center justify-between gap-2">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-slate-subtle">Safe to Spend This Month</span>
+            <span class="w-8 h-8 rounded-md bg-crisp-white/10 inline-flex items-center justify-center shrink-0" aria-hidden="true">
+              <span class="material-symbols-outlined text-[18px] text-emerald-green">account_balance_wallet</span>
+            </span>
+          </div>
+
+          <p data-design-text-token="headline-lg" class="font-headline text-headline-lg text-crisp-white tabular-nums">
+            ₹18,450
+          </p>
+
+          <!-- Thin Progress Bar -->
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="w-full h-2 rounded-full bg-crisp-white/15 overflow-hidden" role="progressbar" aria-valuenow="61" aria-valuemin="0" aria-valuemax="100" aria-label="Safe to spend remaining">
+              <div class="h-full w-3/5 rounded-full bg-emerald-green"></div>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-slate-subtle tabular-nums">
+              ₹12,000 reserved for upcoming bills
+            </p>
+          </div>
+        </article>
+      </section>
+
+      <!-- Section: Due in Next 3 Days -->
+      <section aria-labelledby="due-soon-heading" class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-2">
+          <h2 id="due-soon-heading" data-design-text-token="title-md" class="font-title text-title-md text-deep-slate">
+            Due in Next 3 Days
+          </h2>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm px-2.5 py-1 rounded-full bg-error-tint text-error tabular-nums">
+            2 urgent
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 gap-gutter-md">
+          <!-- Bill Card 1: HDFC Millennia -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="w-full p-4 rounded-lg bg-crisp-white border border-slate-border shadow-[0_2px_12px_-2px_rgba(15,23,42,0.03)] flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-md bg-error-tint text-error flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-[20px]">credit_card</span>
+              </div>
+              <div class="flex flex-col gap-0.5 min-w-0">
+                <h3 data-design-text-token="label-md" class="font-label text-label-md text-deep-slate tabular-nums">
+                  HDFC Millennia ••4821
+                </h3>
+                <p id="hdfc-due-text" data-design-text-token="body-sm" class="font-body text-body-sm text-error tabular-nums">
+                  ₹8,400 due tomorrow
+                </p>
+              </div>
+            </div>
+
+            <button id="mark-paid-btn" data-component-id="button-pill-tint" data-component-type="button" data-component-variant="secondary" type="button" class="px-3.5 py-2 rounded-full bg-emerald-tint text-emerald-deep font-label text-label-sm shrink-0 transition-colors duration-state-change ease-state-change hover:bg-emerald-green hover:text-on-emerald-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-green">
+              <span id="mark-paid-label" data-design-text-token="label-sm">Mark Paid</span>
+            </button>
+          </article>
+
+          <!-- Bill Card 2: Netflix -->
+          <article data-component-id="card-compact" data-component-type="card" data-component-variant="elevated" class="w-full p-4 rounded-lg bg-crisp-white border border-slate-border shadow-[0_2px_12px_-2px_rgba(15,23,42,0.03)] flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-md bg-amber-tint text-amber-alert flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-[20px]">subscriptions</span>
+              </div>
+              <div class="flex flex-col gap-0.5 min-w-0">
+                <h3 data-design-text-token="label-md" class="font-label text-label-md text-deep-slate">
+                  Netflix
+                </h3>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-amber-alert tabular-nums">
+                  ₹649 renews in 3 days
+                </p>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-[20px] text-slate-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </article>
+        </div>
+      </section>
+
+      <!-- Section: Upcoming This Week -->
+      <section aria-labelledby="upcoming-week-heading" class="flex flex-col gap-gutter-md">
+        <h2 id="upcoming-week-heading" data-design-text-token="title-md" class="font-title text-title-md text-deep-slate">
+          Upcoming This Week
+        </h2>
+
+        <article data-component-id="card-compact" data-component-type="card" data-component-variant="elevated" class="w-full p-4 rounded-lg bg-crisp-white border border-slate-border shadow-[0_2px_12px_-2px_rgba(15,23,42,0.03)] flex items-center justify-between gap-3">
+          <div class="flex flex-col gap-1 min-w-0">
+            <h3 data-design-text-token="label-md" class="font-label text-label-md text-deep-slate text-pretty">
+              🎂 Rahul&#39;s Birthday — in 4 days
+            </h3>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-slate-muted text-pretty">
+              Gift idea: Mechanical keyboard
+            </p>
+          </div>
+          <span class="w-9 h-9 rounded-md bg-emerald-tint text-emerald-deep inline-flex items-center justify-center shrink-0" aria-hidden="true">
+            <span class="material-symbols-outlined text-[18px]">redeem</span>
+          </span>
+        </article>
+      </section>
+    </main>
+
+  </div>
+
+  <!-- Fixed Bottom Navigation Bar -->
+  <nav aria-label="Primary" class="fixed bottom-0 left-0 right-0 z-30">
+    <div class="w-full max-w-[390px] mx-auto bg-crisp-white border-t border-slate-border px-2 py-2 grid grid-cols-4 gap-1">
+      <a href="#home" aria-current="page" class="py-1.5 rounded-md flex flex-col items-center justify-center gap-1 text-emerald-deep">
+        <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">home</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Home</span>
+      </a>
+      <a href="#expenses" class="py-1.5 rounded-md flex flex-col items-center justify-center gap-1 text-slate-muted hover:text-deep-slate transition-colors duration-state-change ease-state-change">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">receipt_long</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Expenses</span>
+      </a>
+      <a href="#bills" class="py-1.5 rounded-md flex flex-col items-center justify-center gap-1 text-slate-muted hover:text-deep-slate transition-colors duration-state-change ease-state-change">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">calendar_today</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Bills</span>
+      </a>
+      <a href="#events" class="py-1.5 rounded-md flex flex-col items-center justify-center gap-1 text-slate-muted hover:text-deep-slate transition-colors duration-state-change ease-state-change">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">celebration</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Events</span>
+      </a>
+    </div>
+  </nav>
+
+  <script>
+    (function () {
+      var markPaidBtn = document.getElementById('mark-paid-btn');
+      var markPaidLabel = document.getElementById('mark-paid-label');
+      var hdfcDueText = document.getElementById('hdfc-due-text');
+      var isPaid = false;
+
+      if (markPaidBtn) {
+        markPaidBtn.addEventListener('click', function () {
+          isPaid = !isPaid;
+          if (isPaid) {
+            markPaidLabel.textContent = 'Paid';
+            markPaidBtn.classList.remove('bg-emerald-tint', 'text-emerald-deep');
+            markPaidBtn.classList.add('bg-emerald-green', 'text-on-emerald-green');
+            hdfcDueText.textContent = '₹8,400 marked paid';
+            hdfcDueText.classList.remove('text-error');
+            hdfcDueText.classList.add('text-emerald-deep');
+          } else {
+            markPaidLabel.textContent = 'Mark Paid';
+            markPaidBtn.classList.add('bg-emerald-tint', 'text-emerald-deep');
+            markPaidBtn.classList.remove('bg-emerald-green', 'text-on-emerald-green');
+            hdfcDueText.textContent = '₹8,400 due tomorrow';
+            hdfcDueText.classList.add('text-error');
+            hdfcDueText.classList.remove('text-emerald-deep');
+          }
+        });
+      }
+
+      var qcForm = document.getElementById('quick-capture-form');
+      var qcInput = document.getElementById('quick-capture-input');
+      var qcFeedback = document.getElementById('quick-capture-feedback');
+
+      if (qcForm) {
+        qcForm.addEventListener('submit', function () {
+          var val = (qcInput.value || '').trim();
+          if (!val) return;
+          qcFeedback.textContent = 'Logged: "' + val + '"';
+          qcFeedback.classList.remove('hidden');
+          qcInput.value = '';
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

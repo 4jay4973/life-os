@@ -1,0 +1,249 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LifeOS — Login / Signup</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'emerald-green': '#10B981',
+        'on-emerald-green': '#002113',
+        'emerald-deep': '#006C49',
+        'emerald-tint': '#E5F5E9',
+        'soft-off-white': '#F8FAFC',
+        'crisp-white': '#FFFFFF',
+        'deep-slate': '#0F172A',
+        'slate-muted': '#565E74',
+        'slate-subtle': '#CBD5E1',
+        'slate-border': '#E2E8F0',
+        'slate-track': '#F1F5F9',
+        'amber-alert': '#B45309',
+        'amber-tint': '#FEF3C7',
+        'error': '#BA1A1A',
+        'error-tint': '#FEE2E2',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-soft-off-white text-deep-slate font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto px-page-margin py-section flex flex-col justify-between gap-gutter-xl" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <main class="flex flex-col gap-gutter-xl">
+      <!-- Top Brand Header -->
+      <header class="flex flex-col items-center text-center gap-gutter-md pt-2">
+        <div class="w-12 h-12 rounded-lg bg-emerald-tint border border-slate-border flex items-center justify-center shadow-[0_2px_10px_-2px_rgba(16,185,129,0.18)]">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="3" y="3" width="8" height="8" rx="2.5" fill="#10B981"></rect>
+            <rect x="13" y="3" width="8" height="8" rx="4" fill="#0F172A"></rect>
+            <rect x="3" y="13" width="18" height="8" rx="3" fill="#00885D"></rect>
+          </svg>
+        </div>
+        <div class="flex flex-col gap-gutter-xs">
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-deep-slate text-balance">
+            LifeOS — Your Daily Money &amp; Life Assistant
+          </h1>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-slate-muted text-pretty max-w-prose">
+            Calm daily tracking for your spending, bills, and personal goals.
+          </p>
+        </div>
+      </header>
+
+      <!-- Main Auth Card -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="w-full p-6 rounded-lg bg-crisp-white border border-slate-border shadow-[0_4px_20px_-2px_rgba(15,23,42,0.04)] flex flex-col gap-5">
+        <!-- Toggle Tabs: Log In / Sign Up -->
+        <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal" class="w-full">
+          <div role="tablist" aria-label="Authentication mode" class="grid grid-cols-2 gap-1 p-1 rounded-lg bg-slate-track border border-slate-border">
+            <button role="tab" id="tab-login" type="button" aria-selected="false" aria-controls="auth-form" tabindex="-1" class="py-2.5 px-4 rounded-md font-label text-label-lg text-slate-muted transition-colors duration-state-change ease-state-change hover:text-deep-slate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-green">
+              <span data-design-text-token="label-lg">Log In</span>
+            </button>
+            <button role="tab" id="tab-signup" type="button" aria-selected="true" aria-controls="auth-form" tabindex="0" class="py-2.5 px-4 rounded-md bg-crisp-white font-label text-label-lg text-deep-slate shadow-sm transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-green">
+              <span data-design-text-token="label-lg">Sign Up</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Form Fields -->
+        <form id="auth-form" class="flex flex-col gap-4" onsubmit="return false;">
+          <!-- Email Input -->
+          <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="w-full flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-deep-slate">Email address</span>
+            <input id="email-input" type="email" placeholder="ananya@domain.in" autocomplete="email" inputmode="email" required class="w-full min-h-12 px-4 py-2.5 rounded-md bg-crisp-white border border-slate-border text-deep-slate font-body text-body-md placeholder:text-slate-muted focus:outline-none focus:border-emerald-green focus:ring-2 focus:ring-emerald-tint transition-colors duration-state-change ease-state-change">
+          </label>
+
+          <!-- Password Input with Show/Hide Eye Icon -->
+          <div data-component-id="input-field-text" data-component-type="input-field" data-component-variant="password" class="w-full flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between gap-2">
+              <label for="password-input" data-design-text-token="label-md" class="font-label text-label-md text-deep-slate">Password</label>
+              <a id="forgot-link" href="#reset" class="hidden font-label text-label-sm text-emerald-deep hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-green rounded-sm">
+                <span data-design-text-token="label-sm">Forgot password?</span>
+              </a>
+            </div>
+            <div class="relative flex items-center">
+              <input id="password-input" type="password" placeholder="At least 8 characters" autocomplete="new-password" required class="w-full min-h-12 pl-4 pr-12 py-2.5 rounded-md bg-crisp-white border border-slate-border text-deep-slate font-body text-body-md placeholder:text-slate-muted focus:outline-none focus:border-emerald-green focus:ring-2 focus:ring-emerald-tint transition-colors duration-state-change ease-state-change">
+              <button id="toggle-password" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Show password" aria-pressed="false" class="w-9 h-9 rounded-md text-slate-muted absolute right-1.5 inline-flex items-center justify-center transition-colors duration-state-change ease-state-change hover:text-deep-slate hover:bg-slate-track focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-green">
+                <span id="toggle-password-icon" class="material-symbols-outlined text-[20px]">visibility</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- DPDP Compliance Checkbox -->
+          <div id="dpdp-consent-block" class="p-3.5 rounded-md bg-soft-off-white border border-slate-border">
+            <label data-component-id="checkbox-standard" data-component-type="checkbox" data-component-variant="standard" class="flex items-start gap-3 cursor-pointer select-none">
+              <input id="consent-checkbox" type="checkbox" name="dpdp-consent" value="accepted" class="mt-0.5 h-5 w-5 rounded-sm border-slate-subtle text-emerald-green focus:ring-2 focus:ring-emerald-green focus:ring-offset-1 transition-colors duration-state-change ease-state-change cursor-pointer shrink-0">
+              <span class="flex items-start gap-2">
+                <span class="material-symbols-outlined text-[18px] text-emerald-deep mt-0.5 shrink-0" aria-hidden="true">verified_user</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-slate-muted text-pretty">
+                  I confirm I am 18+ and agree to the <a href="#privacy" class="text-deep-slate font-medium underline decoration-slate-subtle underline-offset-2 hover:text-emerald-deep">Privacy Policy</a> &amp; <a href="#terms" class="text-deep-slate font-medium underline decoration-slate-subtle underline-offset-2 hover:text-emerald-deep">Terms</a>
+                </span>
+              </span>
+            </label>
+          </div>
+
+          <!-- Primary CTA Button -->
+          <button id="primary-submit-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="w-full min-h-[48px] px-6 py-3 rounded-lg bg-emerald-green text-on-emerald-green font-label text-label-lg inline-flex items-center justify-center gap-2 transition-colors duration-state-change ease-state-change hover:bg-emerald-deep hover:text-crisp-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-green focus-visible:ring-offset-2 active:scale-[0.99]">
+            <span id="primary-submit-label" data-design-text-token="label-lg">Create Account</span>
+          </button>
+        </form>
+
+        <!-- Divider "or" -->
+        <div class="flex items-center gap-3" role="separator" aria-label="or">
+          <div class="h-px flex-1 bg-slate-border"></div>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-slate-muted">or</span>
+          <div class="h-px flex-1 bg-slate-border"></div>
+        </div>
+
+        <!-- Continue with Google Button -->
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="w-full min-h-[48px] px-6 py-3 rounded-lg bg-crisp-white text-deep-slate border border-slate-border font-label text-label-lg inline-flex items-center justify-center gap-3 transition-colors duration-state-change ease-state-change hover:bg-slate-track focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-green focus-visible:ring-offset-2 active:scale-[0.99]">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"></path>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"></path>
+            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"></path>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"></path>
+          </svg>
+          <span data-design-text-token="label-lg">Continue with Google</span>
+        </button>
+      </article>
+    </main>
+
+    <!-- Trust Footer Note -->
+    <footer class="flex items-center justify-center gap-2 text-center px-2 pb-2">
+      <span class="material-symbols-outlined text-[16px] text-emerald-deep shrink-0" aria-hidden="true">lock</span>
+      <p data-design-text-token="body-sm" class="font-body text-body-sm text-slate-muted text-pretty">
+        We never store your bank passwords or full card numbers.
+      </p>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      var tabLogin = document.getElementById('tab-login');
+      var tabSignup = document.getElementById('tab-signup');
+      var dpdpBlock = document.getElementById('dpdp-consent-block');
+      var forgotLink = document.getElementById('forgot-link');
+      var submitLabel = document.getElementById('primary-submit-label');
+      var passwordInput = document.getElementById('password-input');
+      var togglePasswordBtn = document.getElementById('toggle-password');
+      var togglePasswordIcon = document.getElementById('toggle-password-icon');
+
+      function setMode(mode) {
+        var isSignup = mode === 'signup';
+        tabSignup.setAttribute('aria-selected', isSignup ? 'true' : 'false');
+        tabSignup.setAttribute('tabindex', isSignup ? '0' : '-1');
+        tabLogin.setAttribute('aria-selected', isSignup ? 'false' : 'true');
+        tabLogin.setAttribute('tabindex', isSignup ? '-1' : '0');
+
+        if (isSignup) {
+          tabSignup.classList.add('bg-crisp-white', 'text-deep-slate', 'shadow-sm');
+          tabSignup.classList.remove('text-slate-muted');
+          tabLogin.classList.remove('bg-crisp-white', 'text-deep-slate', 'shadow-sm');
+          tabLogin.classList.add('text-slate-muted');
+          dpdpBlock.classList.remove('hidden');
+          forgotLink.classList.add('hidden');
+          submitLabel.textContent = 'Create Account';
+          passwordInput.setAttribute('autocomplete', 'new-password');
+          passwordInput.setAttribute('placeholder', 'At least 8 characters');
+        } else {
+          tabLogin.classList.add('bg-crisp-white', 'text-deep-slate', 'shadow-sm');
+          tabLogin.classList.remove('text-slate-muted');
+          tabSignup.classList.remove('bg-crisp-white', 'text-deep-slate', 'shadow-sm');
+          tabSignup.classList.add('text-slate-muted');
+          dpdpBlock.classList.add('hidden');
+          forgotLink.classList.remove('hidden');
+          submitLabel.textContent = 'Log In';
+          passwordInput.setAttribute('autocomplete', 'current-password');
+          passwordInput.setAttribute('placeholder', 'Enter your password');
+        }
+      }
+
+      tabLogin.addEventListener('click', function () { setMode('login'); });
+      tabSignup.addEventListener('click', function () { setMode('signup'); });
+
+      togglePasswordBtn.addEventListener('click', function () {
+        var isHidden = passwordInput.getAttribute('type') === 'password';
+        passwordInput.setAttribute('type', isHidden ? 'text' : 'password');
+        togglePasswordIcon.textContent = isHidden ? 'visibility_off' : 'visibility';
+        togglePasswordBtn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
+        togglePasswordBtn.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
+      });
+    })();
+  </script>
+
+
+</body></html>

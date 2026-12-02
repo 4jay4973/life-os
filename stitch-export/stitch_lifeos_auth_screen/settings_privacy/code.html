@@ -1,0 +1,263 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LifeOS — Settings &amp; Privacy</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'emerald-green': '#10B981',
+        'on-emerald-green': '#002113',
+        'emerald-deep': '#006C49',
+        'emerald-tint': '#E5F5E9',
+        'soft-off-white': '#F8FAFC',
+        'crisp-white': '#FFFFFF',
+        'deep-slate': '#0F172A',
+        'slate-muted': '#565E74',
+        'slate-subtle': '#CBD5E1',
+        'slate-border': '#E2E8F0',
+        'slate-track': '#F1F5F9',
+        'amber-alert': '#B45309',
+        'amber-tint': '#FEF3C7',
+        'error': '#BA1A1A',
+        'error-tint': '#FEE2E2',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-soft-off-white text-deep-slate font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto px-page-margin py-gutter-xl flex flex-col justify-between gap-gutter-xl" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <div class="flex flex-col gap-gutter-xl">
+      <!-- Top Header with Back Arrow -->
+      <header class="flex items-center gap-3">
+        <a href="#back" aria-label="Back to Today&#39;s Briefing" class="w-10 h-10 rounded-full bg-crisp-white border border-slate-border text-deep-slate inline-flex items-center justify-center shrink-0 transition-colors duration-state-change ease-state-change hover:bg-slate-track focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-green">
+          <span class="material-symbols-outlined text-[20px]">arrow_back</span>
+        </a>
+        <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-deep-slate">
+          Settings &amp; Privacy
+        </h1>
+      </header>
+
+      <main class="flex flex-col gap-gutter-xl">
+        <!-- Section: Bot Assistant -->
+        <section aria-labelledby="bot-assistant-heading" class="flex flex-col gap-gutter-sm">
+          <h2 id="bot-assistant-heading" data-design-text-token="label-md" class="font-label text-label-md text-slate-muted px-1">
+            Bot Assistant
+          </h2>
+
+          <div class="rounded-lg bg-crisp-white border border-slate-border shadow-[0_2px_12px_-2px_rgba(15,23,42,0.03)] divide-y divide-slate-border">
+            <!-- Telegram Bot Card Row -->
+            <div class="p-4 flex flex-col gap-3">
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-md bg-emerald-tint text-emerald-deep flex items-center justify-center shrink-0" aria-hidden="true">
+                    <span class="material-symbols-outlined text-[20px]">send</span>
+                  </div>
+                  <div class="flex flex-col gap-1 min-w-0">
+                    <p data-design-text-token="label-lg" class="font-label text-label-lg text-deep-slate">Telegram Bot</p>
+                    <div class="flex items-center gap-2">
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm px-2 py-0.5 rounded-full bg-emerald-tint text-emerald-deep">
+                        Connected
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <button id="toggle-telegram-code" type="button" aria-expanded="false" aria-controls="telegram-code-panel" class="px-3 py-1.5 rounded-full bg-slate-track text-deep-slate font-label text-label-sm shrink-0 transition-colors duration-state-change ease-state-change hover:bg-slate-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-green">
+                  <span data-design-text-token="label-sm">Link Code</span>
+                </button>
+              </div>
+
+              <!-- Revealable 6-digit One-Time Linking Code -->
+              <div id="telegram-code-panel" class="hidden p-3.5 rounded-md bg-soft-off-white border border-slate-border flex items-center justify-between gap-3">
+                <div class="flex flex-col gap-0.5">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-slate-muted">One-time linking code</span>
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-deep-slate tabular-nums tracking-wider">482-910</span>
+                </div>
+                <span id="code-timer" data-design-text-token="label-sm" class="font-label text-label-sm px-2.5 py-1 rounded-full bg-amber-tint text-amber-alert tabular-nums shrink-0">
+                  04:58 left
+                </span>
+              </div>
+            </div>
+
+            <!-- WhatsApp Assistant (Pro) Row -->
+            <div class="p-4 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-md bg-slate-track text-deep-slate flex items-center justify-center shrink-0" aria-hidden="true">
+                  <span class="material-symbols-outlined text-[20px]">chat</span>
+                </div>
+                <div class="flex flex-col gap-1 min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <p data-design-text-token="label-lg" class="font-label text-label-lg text-deep-slate">WhatsApp Assistant</p>
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm px-2 py-0.5 rounded-sm bg-deep-slate text-crisp-white">Pro</span>
+                  </div>
+                </div>
+              </div>
+
+              <button type="button" class="px-3.5 py-1.5 rounded-full bg-emerald-tint text-emerald-deep font-label text-label-sm shrink-0 transition-colors duration-state-change ease-state-change hover:bg-emerald-green hover:text-on-emerald-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-green">
+                <span data-design-text-token="label-sm">Upgrade</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section: Daily Briefing & Preferences -->
+        <section aria-labelledby="preferences-heading" class="flex flex-col gap-gutter-sm">
+          <h2 id="preferences-heading" data-design-text-token="label-md" class="font-label text-label-md text-slate-muted px-1">
+            Daily Briefing &amp; Preferences
+          </h2>
+
+          <div class="rounded-lg bg-crisp-white border border-slate-border shadow-[0_2px_12px_-2px_rgba(15,23,42,0.03)] divide-y divide-slate-border">
+            <button type="button" class="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-soft-off-white transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="body-md" class="font-body text-body-md text-deep-slate">Morning Digest Time</span>
+              <span class="flex items-center gap-1.5 shrink-0">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-slate-muted tabular-nums">8:00 AM</span>
+                <span class="material-symbols-outlined text-[18px] text-slate-muted" aria-hidden="true">chevron_right</span>
+              </span>
+            </button>
+
+            <button type="button" class="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-soft-off-white transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="body-md" class="font-body text-body-md text-deep-slate">Timezone</span>
+              <span class="flex items-center gap-1.5 shrink-0">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-slate-muted">Asia/Kolkata (IST)</span>
+                <span class="material-symbols-outlined text-[18px] text-slate-muted" aria-hidden="true">chevron_right</span>
+              </span>
+            </button>
+
+            <button type="button" class="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-soft-off-white transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="body-md" class="font-body text-body-md text-deep-slate">Monthly Budget Target</span>
+              <span class="flex items-center gap-1.5 shrink-0">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-deep-slate tabular-nums">₹40,000</span>
+                <span class="material-symbols-outlined text-[18px] text-slate-muted" aria-hidden="true">chevron_right</span>
+              </span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Section: Your Data & Privacy (DPDP) -->
+        <section aria-labelledby="dpdp-heading" class="flex flex-col gap-gutter-sm">
+          <h2 id="dpdp-heading" data-design-text-token="label-md" class="font-label text-label-md text-slate-muted px-1">
+            Your Data &amp; Privacy (DPDP)
+          </h2>
+
+          <div class="rounded-lg bg-crisp-white border border-slate-border shadow-[0_2px_12px_-2px_rgba(15,23,42,0.03)] divide-y divide-slate-border">
+            <button type="button" class="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-soft-off-white transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="body-md" class="font-body text-body-md text-deep-slate">Privacy Policy &amp; Terms</span>
+              <span class="material-symbols-outlined text-[18px] text-slate-muted shrink-0" aria-hidden="true">chevron_right</span>
+            </button>
+
+            <button type="button" class="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-soft-off-white transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="body-md" class="font-body text-body-md text-deep-slate">Export My Data (JSON / CSV)</span>
+              <span class="material-symbols-outlined text-[20px] text-emerald-deep shrink-0" aria-hidden="true">download</span>
+            </button>
+
+            <button type="button" class="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-error-tint transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-error">Delete My Account &amp; All Data</span>
+              <span class="material-symbols-outlined text-[20px] text-error shrink-0" aria-hidden="true">delete</span>
+            </button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Bottom Version & Security Text -->
+    <footer class="pt-4 pb-2 text-center">
+      <p data-design-text-token="label-sm" class="font-label text-label-sm text-slate-muted">
+        LifeOS v1.0 • End-to-end TLS &amp; Row-Level Security
+      </p>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      var toggleBtn = document.getElementById('toggle-telegram-code');
+      var panel = document.getElementById('telegram-code-panel');
+      var timerEl = document.getElementById('code-timer');
+      var secondsLeft = 298;
+      var intervalId = null;
+
+      function formatTime(sec) {
+        var m = Math.floor(sec / 60);
+        var s = sec % 60;
+        return (m < 10 ? '0' + m : m) + ':' + (s < 10 ? '0' + s : s) + ' left';
+      }
+
+      if (toggleBtn && panel) {
+        toggleBtn.addEventListener('click', function () {
+          var isHidden = panel.classList.contains('hidden');
+          panel.classList.toggle('hidden', !isHidden);
+          toggleBtn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+
+          if (isHidden && !intervalId) {
+            intervalId = setInterval(function () {
+              if (secondsLeft > 0) {
+                secondsLeft -= 1;
+                timerEl.textContent = formatTime(secondsLeft);
+              }
+            }, 1000);
+          }
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>
