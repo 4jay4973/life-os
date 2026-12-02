@@ -98,12 +98,30 @@ export default function BillsPage() {
 
   async function togglePaid(item: Obligation) {
     const supabase = createClient();
+    const markingPaid = !item.is_paid_current;
     await supabase
       .from("obligations")
-      .update({ is_paid_current: !item.is_paid_current })
+      .update({ is_paid_current: markingPaid })
       .eq("id", item.id);
+
+    if (markingPaid && Number(item.amount) > 0) {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (user) {
+        await supabase.from("transactions").insert({
+          user_id: user.id,
+          obligation_id: item.id,
+          amount: Number(item.amount),
+          category: item.type === "subscription" ? "Entertainment" : "Bills",
+          note: `${item.name} (Paid)`,
+          source: "web",
+        });
+      }
+    }
+
     setItems((prev) =>
-      prev.map((i) => (i.id === item.id ? { ...i, is_paid_current: !i.is_paid_current } : i))
+      prev.map((i) => (i.id === item.id ? { ...i, is_paid_current: markingPaid } : i))
     );
   }
 

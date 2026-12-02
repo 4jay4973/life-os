@@ -120,9 +120,28 @@ export default function HomeBriefingPage() {
 
   async function handleMarkPaid(id: string) {
     try {
+      const bill = upcomingBills.find((b) => b.id === id);
       const supabase = createClient();
       await supabase.from("obligations").update({ is_paid_current: true }).eq("id", id);
+
+      if (bill && Number(bill.amount) > 0) {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (user) {
+          await supabase.from("transactions").insert({
+            user_id: user.id,
+            obligation_id: bill.id,
+            amount: Number(bill.amount),
+            category: bill.type === "subscription" ? "Entertainment" : "Bills",
+            note: `${bill.name} (Paid)`,
+            source: "web",
+          });
+        }
+      }
+
       setUpcomingBills((prev) => prev.filter((b) => b.id !== id));
+      loadBriefing();
     } catch {
       // ignore
     }

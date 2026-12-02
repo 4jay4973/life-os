@@ -43,13 +43,36 @@ export type ParsedIntent = z.infer<typeof parsedIntentSchema>;
  */
 function fallbackParse(text: string): ParsedIntent {
   const lower = text.toLowerCase();
-  if (lower.includes("due") || lower.includes("bill")) {
+  if (/^(what|show|list|which).*(due|bill)/i.test(lower) || lower === "bills due") {
     return { intent: "query_summary", query_type: "due_soon" };
   }
   if (lower.includes("spend") || lower.includes("spent") || lower.includes("budget")) {
     const numMatch = text.match(/(\d+(?:\.\d{1,2})?)/);
     if (!numMatch) {
       return { intent: "query_summary", query_type: "spending" };
+    }
+  }
+
+  // Detect recurring subscription / bill / credit card
+  if (/(subscription|sub|every month|monthly|yearly|annual|due on|credit card)/i.test(lower)) {
+    const amountMatch = text.match(/(\d+(?:\.\d{1,2})?)\s*(?:rs|inr|₹)?/i);
+    const dayMatch = text.match(/(?:on|every)\s*(\d{1,2})(?:st|nd|rd|th)?/i);
+    if (amountMatch) {
+      const amount = Number.parseFloat(amountMatch[1]);
+      const due_day = dayMatch ? Math.min(31, Math.max(1, Number.parseInt(dayMatch[1], 10))) : 1;
+      const cycle = /yearly|annual/i.test(lower) ? "yearly" : "monthly";
+      const obligation_type = /credit card/i.test(lower)
+        ? "credit_card"
+        : /subscription|netflix|spotify|prime|youtube|hotstar/i.test(lower)
+          ? "subscription"
+          : "bill";
+      const name =
+        text
+          .replace(/(subscription|every month|monthly|yearly|annual|rs|inr|₹)/gi, "")
+          .replace(/\b\d+(?:\.\d{1,2})?\b/g, "")
+          .replace(/\b(on|due)\s*\d{1,2}(?:st|nd|rd|th)?/gi, "")
+          .trim() || "Subscription";
+      return { intent: "add_obligation", obligation_type, name, amount, cycle, due_day };
     }
   }
 
@@ -90,10 +113,13 @@ export async function parseNaturalLanguage(rawText: string, todayIso: string): P
       contents: `Today is ${todayIso}. Classify and extract structured data from this personal assistant command:\n"${text}"`,
       config: {
         systemInstruction:
-          "You are a strict JSON extractor for a personal finance and life assistant. " +
-          "Categories for expenses must be one of: Food, Travel, Bills, Shopping, Health, Entertainment, Other. " +
-          "For birthdays, set repeat_yearly=true and event_type='birthday'. " +
-          "Never invent amounts. If unsure, return intent='unknown'.",
+          "You are a strict JSON intent classifier and extractor for a personal finance and life assistant. " +
+          "CRITICAL GLOBAL RULES: " +
+          "1. RECURRING / UPCOMING OBLIGATIONS (intent='add_obligation'): Any message describing a subscription, recurring payment, credit card due date, or upcoming bill (keywords like 'subscription', 'every month', 'monthly', 'yearly', 'annual', 'renew', 'due on', 'due date', 'EMI', 'rent', 'credit card') MUST use intent='add_obligation' with obligation_type ('subscription' | 'bill' | 'credit_card'), cycle ('monthly' | 'yearly' | 'one_time'), and due_day (1-31). " +
+          "2. ONE-OFF PAST/PRESENT SPENDING (intent='log_expense'): Only use intent='log_expense' when the user already spent/paid money right now (e.g. '450 coffee', 'spent 1200 uber', 'paid electricity bill 1500'). Categories: Food, Travel, Bills, Shopping, Health, Entertainment, Other. " +
+          "3. DATES, BIRTHDAYS & EXPIRIES (intent='add_event'): Birthdays/anniversaries (repeat_yearly=true, event_type='birthday'), document/policy expiries without payment (event_type='expiry'), or one-off tasks/reminders (event_type='task'). " +
+          "4. QUESTIONS (intent='query_summary'): Asking about spending, budget, upcoming bills, or upcoming events. " +
+          "5. Never invent amounts. If unsure, return intent='unknown'.",
         responseMimeType: "application/json",
         responseSchema: {
           type: Type.OBJECT,
