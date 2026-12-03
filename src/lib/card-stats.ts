@@ -20,6 +20,7 @@ export type LinkedEmiInput = {
 
 export type CardTxnInput = {
   id: string;
+  obligation_id?: string | null;
   credit_card_id: string | null;
   entry_type: "expense" | "card_settlement" | "refund";
   amount: number;
@@ -55,8 +56,13 @@ export function computeCardStats(
     (t) => t.credit_card_id === card.id && t.occurred_at >= cycleStart
   );
 
+  // Only direct card swipes (not already-paid recurring EMIs/bills) add to unpaid Bill Due
   const cycleExpenses = txnsInCycle
-    .filter((t) => t.entry_type === "expense")
+    .filter(
+      (t) =>
+        t.entry_type === "expense" &&
+        (!t.obligation_id || t.obligation_id === card.id)
+    )
     .reduce((s, t) => s + Number(t.amount), 0);
 
   const cycleRefunds = txnsInCycle

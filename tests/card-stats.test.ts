@@ -32,10 +32,12 @@ test("credit card EMI blocks full remaining principal and updates accurately as 
   assert.equal(s0.totalUsed, 3324);
   assert.equal(s0.remaining, 180000 - 3324);
 
-  // 2. 1st installment billed (1/3 paid, ₹1,108 expense on Axis) -> ₹2,216 remaining EMI + ₹1,108 current bill = ₹3,324 used
+  // 2. Direct card swipe (₹500 coffee on Axis) -> adds to currentBillDue
+  //    Whereas marking a card-linked EMI Paid (₹1,108 with obligation_id = emi-speaker) already settles that EMI installment!
   const speakerEmi1: LinkedEmiInput = { ...speakerEmi0, paid_installments: 1 };
-  const billedTxn: CardTxnInput = {
+  const paidEmiTxn: CardTxnInput = {
     id: "txn-1",
+    obligation_id: "emi-speaker",
     credit_card_id: "card-axis",
     entry_type: "expense",
     amount: 1108,
@@ -43,31 +45,49 @@ test("credit card EMI blocks full remaining principal and updates accurately as 
     note: "speaker from amazone (Paid)",
     occurred_at: "2026-12-03T12:00:00Z",
   };
-  const s1 = computeCardStats(axisCard, [billedTxn], [speakerEmi1], now);
+  const s1 = computeCardStats(axisCard, [paidEmiTxn], [speakerEmi1], now);
   assert.equal(s1.emiBlocked, 2216);
-  assert.equal(s1.currentBillDue, 1108);
-  assert.equal(s1.totalUsed, 3324);
+  assert.equal(s1.currentBillDue, 0);
+  assert.equal(s1.totalUsed, 2216);
+  assert.equal(s1.remaining, 180000 - 2216);
 
-  // 3. Axis card bill settled (₹1,108 card_settlement) -> currentBillDue drops to 0, totalUsed = ₹2,216
-  const settlementTxn: CardTxnInput = {
+  // 3. Direct card purchase (₹1,000 dinner on Axis) -> currentBillDue = ₹1,000, totalUsed = ₹3,216
+  const directSwipeTxn: CardTxnInput = {
     id: "txn-2",
+    obligation_id: null,
+    credit_card_id: "card-axis",
+    entry_type: "expense",
+    amount: 1000,
+    category: "Food",
+    note: "Dinner",
+    occurred_at: "2026-12-03T12:00:00Z",
+  };
+  const s2 = computeCardStats(axisCard, [paidEmiTxn, directSwipeTxn], [speakerEmi1], now);
+  assert.equal(s2.currentBillDue, 1000);
+  assert.equal(s2.emiBlocked, 2216);
+  assert.equal(s2.totalUsed, 3216);
+
+  // 4. Axis card bill settled (₹1,000 card_settlement) -> currentBillDue drops to 0, totalUsed = ₹2,216
+  const settlementTxn: CardTxnInput = {
+    id: "txn-3",
+    obligation_id: "card-axis",
     credit_card_id: "card-axis",
     entry_type: "card_settlement",
-    amount: 1108,
+    amount: 1000,
     category: "Bills",
     note: "Axis Bill Payment",
     occurred_at: "2026-12-03T12:00:00Z",
   };
-  const s2 = computeCardStats(axisCard, [billedTxn, settlementTxn], [speakerEmi1], now);
-  assert.equal(s2.currentBillDue, 0);
-  assert.equal(s2.emiBlocked, 2216);
-  assert.equal(s2.totalUsed, 2216);
-  assert.equal(s2.remaining, 180000 - 2216);
+  const s3 = computeCardStats(axisCard, [paidEmiTxn, directSwipeTxn, settlementTxn], [speakerEmi1], now);
+  assert.equal(s3.currentBillDue, 0);
+  assert.equal(s3.emiBlocked, 2216);
+  assert.equal(s3.totalUsed, 2216);
+  assert.equal(s3.remaining, 180000 - 2216);
 
-  // 4. All 3 installments completed -> 0 blocked
+  // 5. All 3 installments completed -> 0 blocked
   const speakerDone: LinkedEmiInput = { ...speakerEmi0, paid_installments: 3, status: "completed" };
-  const s3 = computeCardStats(axisCard, [], [speakerDone], now);
-  assert.equal(s3.emiBlocked, 0);
-  assert.equal(s3.totalUsed, 0);
-  assert.equal(s3.remaining, 180000);
+  const s4 = computeCardStats(axisCard, [], [speakerDone], now);
+  assert.equal(s4.emiBlocked, 0);
+  assert.equal(s4.totalUsed, 0);
+  assert.equal(s4.remaining, 180000);
 });
