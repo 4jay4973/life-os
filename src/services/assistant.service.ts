@@ -73,20 +73,36 @@ export async function processAssistantCommand(
 
   if (parsed.intent === "add_obligation") {
     const nextDueDate = computeNextDueDate(parsed.due_day);
-    const { error } = await supabase.from("obligations").insert({
-      user_id: userId,
-      type: parsed.obligation_type,
-      name: parsed.name,
-      amount: parsed.amount,
-      cycle: parsed.cycle,
-      due_day: parsed.due_day,
-      next_due_date: nextDueDate,
-    });
-    if (error) {
-      return { reply: "Could not save bill/subscription. Please try again.", action: "error" };
+    const { data: created, error } = await supabase
+      .from("obligations")
+      .insert({
+        user_id: userId,
+        type: parsed.obligation_type,
+        name: parsed.name,
+        amount: parsed.amount,
+        cycle: parsed.cycle,
+        due_day: parsed.due_day,
+        next_due_date: nextDueDate,
+        status: "active",
+      })
+      .select("id")
+      .single();
+    if (error || !created) {
+      return { reply: "Could not save recurring payment. Please try again.", action: "error" };
     }
+    await supabase.from("obligation_occurrences").upsert(
+      {
+        user_id: userId,
+        obligation_id: created.id,
+        due_date: nextDueDate,
+        expected_amount: parsed.amount,
+        status: "upcoming",
+        installment_number: parsed.obligation_type === "emi" ? 1 : null,
+      },
+      { onConflict: "obligation_id,due_date" }
+    );
     return {
-      reply: `Added ${parsed.name} (₹${parsed.amount.toLocaleString("en-IN")}), next due ${nextDueDate}.`,
+      reply: `Added ${parsed.name} (₹${parsed.amount.toLocaleString("en-IN")}, ${parsed.cycle}), next due ${nextDueDate}.`,
       action: "add_obligation",
     };
   }

@@ -20,10 +20,10 @@ export const parsedIntentSchema = z.discriminatedUnion("intent", [
   }),
   z.object({
     intent: z.literal("add_obligation"),
-    obligation_type: z.enum(["credit_card", "bill", "subscription"]),
+    obligation_type: z.enum(["credit_card", "bill", "subscription", "emi", "upi_mandate", "other"]),
     name: z.string().min(1).max(80),
     amount: z.number().min(0).max(10_000_000),
-    cycle: z.enum(["monthly", "yearly", "one_time"]),
+    cycle: z.enum(["weekly", "monthly", "quarterly", "yearly", "one_time"]),
     due_day: z.number().int().min(1).max(31),
   }),
   z.object({
@@ -54,25 +54,35 @@ function fallbackParse(text: string): ParsedIntent {
     }
   }
 
-  // Detect recurring subscription / bill / credit card
-  if (/(subscription|sub|every month|monthly|yearly|annual|due on|credit card)/i.test(lower)) {
+  // Detect recurring subscription / bill / credit card / EMI / UPI mandate
+  if (/(subscription|sub|every month|monthly|weekly|quarterly|yearly|annual|due on|credit card|emi|mandate)/i.test(lower)) {
     const amountMatch = text.match(/(\d+(?:\.\d{1,2})?)\s*(?:rs|inr|₹)?/i);
     const dayMatch = text.match(/(?:on|every)\s*(\d{1,2})(?:st|nd|rd|th)?/i);
     if (amountMatch) {
       const amount = Number.parseFloat(amountMatch[1]);
       const due_day = dayMatch ? Math.min(31, Math.max(1, Number.parseInt(dayMatch[1], 10))) : 1;
-      const cycle = /yearly|annual/i.test(lower) ? "yearly" : "monthly";
+      const cycle = /weekly/i.test(lower)
+        ? "weekly"
+        : /quarterly/i.test(lower)
+          ? "quarterly"
+          : /yearly|annual/i.test(lower)
+            ? "yearly"
+            : "monthly";
       const obligation_type = /credit card/i.test(lower)
         ? "credit_card"
-        : /subscription|netflix|spotify|prime|youtube|hotstar/i.test(lower)
-          ? "subscription"
-          : "bill";
+        : /emi|loan/i.test(lower)
+          ? "emi"
+          : /upi|mandate/i.test(lower)
+            ? "upi_mandate"
+            : /subscription|netflix|spotify|prime|youtube|hotstar/i.test(lower)
+              ? "subscription"
+              : "bill";
       const name =
         text
-          .replace(/(subscription|every month|monthly|yearly|annual|rs|inr|₹)/gi, "")
+          .replace(/(subscription|every month|monthly|weekly|quarterly|yearly|annual|rs|inr|₹)/gi, "")
           .replace(/\b\d+(?:\.\d{1,2})?\b/g, "")
           .replace(/\b(on|due)\s*\d{1,2}(?:st|nd|rd|th)?/gi, "")
-          .trim() || "Subscription";
+          .trim() || "Recurring Payment";
       return { intent: "add_obligation", obligation_type, name, amount, cycle, due_day };
     }
   }
@@ -141,9 +151,9 @@ export async function parseNaturalLanguage(rawText: string, todayIso: string): P
             event_date: { type: Type.STRING, description: "YYYY-MM-DD" },
             repeat_yearly: { type: Type.BOOLEAN },
             notes: { type: Type.STRING },
-            obligation_type: { type: Type.STRING, enum: ["credit_card", "bill", "subscription"] },
+            obligation_type: { type: Type.STRING, enum: ["credit_card", "bill", "subscription", "emi", "upi_mandate", "other"] },
             name: { type: Type.STRING },
-            cycle: { type: Type.STRING, enum: ["monthly", "yearly", "one_time"] },
+            cycle: { type: Type.STRING, enum: ["weekly", "monthly", "quarterly", "yearly", "one_time"] },
             due_day: { type: Type.INTEGER },
             query_type: { type: Type.STRING, enum: ["spending", "due_soon", "events_soon"] },
             reason: { type: Type.STRING },

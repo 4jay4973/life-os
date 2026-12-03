@@ -1,0 +1,51 @@
+export type RecurrenceCycle = "weekly" | "monthly" | "quarterly" | "yearly" | "one_time";
+
+export function clampDate(year: number, monthIndex: number, day: number): string {
+  const daysInMonth = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+  const clamped = Math.min(Math.max(1, day), daysInMonth);
+  return new Date(Date.UTC(year, monthIndex, clamped)).toISOString().slice(0, 10);
+}
+
+export function advanceDueDate(currentDueIso: string, cycle: RecurrenceCycle, dueDay: number): string | null {
+  if (cycle === "one_time") return null;
+
+  const d = new Date(`${currentDueIso}T00:00:00Z`);
+  if (cycle === "weekly") {
+    d.setUTCDate(d.getUTCDate() + 7);
+    return d.toISOString().slice(0, 10);
+  }
+
+  const monthsToAdd = cycle === "monthly" ? 1 : cycle === "quarterly" ? 3 : 12;
+  const targetMonth = d.getUTCMonth() + monthsToAdd;
+  const targetYear = d.getUTCFullYear() + Math.floor(targetMonth / 12);
+  const normalizedMonth = ((targetMonth % 12) + 12) % 12;
+  return clampDate(targetYear, normalizedMonth, dueDay);
+}
+
+export function computeInitialDueDate(startDateIso: string, dueDay: number): string {
+  const d = new Date(`${startDateIso}T00:00:00Z`);
+  return clampDate(d.getUTCFullYear(), d.getUTCMonth(), dueDay);
+}
+
+export function computeEmiEndDate(startDateIso: string, totalInstallments: number): string {
+  const d = new Date(`${startDateIso}T00:00:00Z`);
+  const targetMonth = d.getUTCMonth() + Math.max(0, totalInstallments - 1);
+  const targetYear = d.getUTCFullYear() + Math.floor(targetMonth / 12);
+  const normalizedMonth = ((targetMonth % 12) + 12) % 12;
+  return clampDate(targetYear, normalizedMonth, d.getUTCDate());
+}
+
+export function monthlyEquivalent(amount: number, cycle: RecurrenceCycle): number {
+  switch (cycle) {
+    case "weekly":
+      return amount * 4.33;
+    case "monthly":
+      return amount;
+    case "quarterly":
+      return amount / 3;
+    case "yearly":
+      return amount / 12;
+    default:
+      return 0;
+  }
+}

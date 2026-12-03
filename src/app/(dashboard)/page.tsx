@@ -61,6 +61,7 @@ export default function HomeBriefingPage() {
           .from("obligations")
           .select("id, name, last4, amount, next_due_date, type")
           .eq("user_id", user.id)
+          .eq("status", "active")
           .eq("is_paid_current", false)
           .lte("next_due_date", threeDaysLater)
           .order("next_due_date", { ascending: true }),

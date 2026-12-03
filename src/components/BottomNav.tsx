@@ -7,7 +7,7 @@ import { Home, Wallet, CreditCard, CalendarHeart } from "lucide-react";
 const NAV_ITEMS = [
   { href: "/", label: "Home", icon: Home },
   { href: "/expenses", label: "Expenses", icon: Wallet },
-  { href: "/bills", label: "Bills", icon: CreditCard },
+  { href: "/bills", label: "Recurring", icon: CreditCard },
   { href: "/events", label: "Events", icon: CalendarHeart },
 ];
 
