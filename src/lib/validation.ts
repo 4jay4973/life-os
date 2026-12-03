@@ -5,6 +5,7 @@ export const CATEGORIES = [
   "Travel",
   "Bills",
   "Loan/EMI",
+  "Insurance",
   "Shopping",
   "Health",
   "Entertainment",
@@ -20,7 +21,7 @@ export const transactionCreateSchema = z.object({
 });
 
 export const obligationCreateSchema = z.object({
-  type: z.enum(["credit_card", "bill", "subscription", "emi", "upi_mandate", "other"]),
+  type: z.enum(["credit_card", "bill", "subscription", "emi", "upi_mandate", "insurance", "other"]),
   name: z.string().trim().min(1).max(80),
   last4: z
     .string()

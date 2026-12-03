@@ -9,7 +9,7 @@ import { recordObligationPayment, type PayableObligation } from "@/lib/payments"
 
 type Obligation = PayableObligation & {
   last4: string | null;
-  type: "credit_card" | "bill" | "subscription" | "emi" | "upi_mandate" | "other";
+  type: "credit_card" | "bill" | "subscription" | "emi" | "upi_mandate" | "insurance" | "other";
   cycle: RecurrenceCycle;
 };
 

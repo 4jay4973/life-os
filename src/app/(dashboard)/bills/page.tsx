@@ -16,6 +16,7 @@ import {
   Landmark,
   Repeat,
   Smartphone,
+  ShieldCheck,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -30,7 +31,7 @@ import {
 import { recordObligationPayment, rolloverDueObligations } from "@/lib/payments";
 import { computeCardStats } from "@/lib/card-stats";
 
-type CommitmentType = "credit_card" | "bill" | "subscription" | "emi" | "upi_mandate" | "other";
+type CommitmentType = "credit_card" | "bill" | "subscription" | "emi" | "upi_mandate" | "insurance" | "other";
 type CommitmentStatus = "active" | "paused" | "completed" | "cancelled";
 type PaymentMethod = "upi" | "bank_transfer" | "credit_card" | "cash" | "auto_debit";
 
@@ -83,7 +84,7 @@ type CardTxn = {
   occurred_at: string;
 };
 
-const COMMITMENT_CATEGORIES = ["Bills", "Loan/EMI", "Entertainment", "Food", "Travel", "Health", "Other"];
+const COMMITMENT_CATEGORIES = ["Bills", "Loan/EMI", "Insurance", "Entertainment", "Food", "Travel", "Health", "Other"];
 
 export default function RecurringCommitmentsPage() {
   const [items, setItems] = useState<Obligation[]>([]);
@@ -428,7 +429,9 @@ export default function RecurringCommitmentsPage() {
   const filtered = items
     .filter((i) => {
       if (filter === "all") return true;
-      if (filter === "bills") return i.type === "bill" || i.type === "subscription" || i.type === "other";
+      if (filter === "bills") {
+        return i.type === "bill" || i.type === "subscription" || i.type === "insurance" || i.type === "other";
+      }
       return i.type === filter;
     })
     .sort((a, b) => {
@@ -566,6 +569,8 @@ export default function RecurringCommitmentsPage() {
                         <Smartphone className="w-5 h-5" />
                       ) : isCard ? (
                         <CreditCard className="w-5 h-5" />
+                      ) : item.type === "insurance" ? (
+                        <ShieldCheck className="w-5 h-5" />
                       ) : (
                         <Repeat className="w-5 h-5" />
                       )}
@@ -991,12 +996,25 @@ export default function RecurringCommitmentsPage() {
                 <div className="relative">
                   <select
                     value={type}
-                    onChange={(e) => setType(e.target.value as CommitmentType)}
+                    onChange={(e) => {
+                      const next = e.target.value as CommitmentType;
+                      setType(next);
+                      if (!editingId) {
+                        if (next === "insurance") {
+                          setCategory("Insurance");
+                          setCycle("yearly");
+                        } else if (next === "emi") {
+                          setCategory("Loan/EMI");
+                          setCycle("monthly");
+                        }
+                      }
+                    }}
                     className="w-full min-h-11 pl-4 pr-9 rounded-xl border border-slate-border text-[14px] bg-crisp-white appearance-none"
                   >
                     <option value="emi">EMI (Home, Car, Phone Loan)</option>
                     <option value="bill">Monthly Bill (WiFi, Electricity, Milk, Rent)</option>
                     <option value="subscription">Subscription (Netflix, Spotify)</option>
+                    <option value="insurance">Insurance (Health, Term, Vehicle)</option>
                     <option value="credit_card">Credit Card</option>
                     <option value="upi_mandate">UPI Mandate / Auto-Debit</option>
                     <option value="other">Other Recurring Expense</option>

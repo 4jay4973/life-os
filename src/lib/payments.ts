@@ -3,7 +3,7 @@ import { advanceDueDate, shouldRolloverToNextCycle, type RecurrenceCycle } from 
 
 export type PayableObligation = {
   id: string;
-  type: "credit_card" | "bill" | "subscription" | "emi" | "upi_mandate" | "other";
+  type: "credit_card" | "bill" | "subscription" | "emi" | "upi_mandate" | "insurance" | "other";
   name: string;
   category?: string;
   amount: number;

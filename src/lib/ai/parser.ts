@@ -20,7 +20,7 @@ export const parsedIntentSchema = z.discriminatedUnion("intent", [
   }),
   z.object({
     intent: z.literal("add_obligation"),
-    obligation_type: z.enum(["credit_card", "bill", "subscription", "emi", "upi_mandate", "other"]),
+    obligation_type: z.enum(["credit_card", "bill", "subscription", "emi", "upi_mandate", "insurance", "other"]),
     name: z.string().min(1).max(80),
     amount: z.number().min(0).max(10_000_000),
     cycle: z.enum(["weekly", "monthly", "quarterly", "yearly", "one_time"]),
@@ -151,7 +151,7 @@ export async function parseNaturalLanguage(rawText: string, todayIso: string): P
             event_date: { type: Type.STRING, description: "YYYY-MM-DD" },
             repeat_yearly: { type: Type.BOOLEAN },
             notes: { type: Type.STRING },
-            obligation_type: { type: Type.STRING, enum: ["credit_card", "bill", "subscription", "emi", "upi_mandate", "other"] },
+            obligation_type: { type: Type.STRING, enum: ["credit_card", "bill", "subscription", "emi", "upi_mandate", "insurance", "other"] },
             name: { type: Type.STRING },
             cycle: { type: Type.STRING, enum: ["weekly", "monthly", "quarterly", "yearly", "one_time"] },
             due_day: { type: Type.INTEGER },
