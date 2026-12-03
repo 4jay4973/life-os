@@ -7,6 +7,7 @@ import { CATEGORIES } from "@/lib/validation";
 
 type Transaction = {
   id: string;
+  obligation_id: string | null;
   amount: number;
   category: string;
   note: string;
@@ -14,8 +15,15 @@ type Transaction = {
   occurred_at: string;
 };
 
+type CardOption = {
+  id: string;
+  name: string;
+  last4: string | null;
+};
+
 export default function ExpensesPage() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [cards, setCards] = useState<CardOption[]>([]);
   const [budget, setBudget] = useState(40000);
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [search, setSearch] = useState("");
@@ -24,6 +32,7 @@ export default function ExpensesPage() {
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("Food");
   const [note, setNote] = useState("");
+  const [obligationId, setObligationId] = useState("");
 
   const loadData = useCallback(async () => {
     try {
@@ -34,18 +43,25 @@ export default function ExpensesPage() {
       if (!user) return;
 
       const monthStart = `${new Date().toISOString().slice(0, 7)}-01T00:00:00Z`;
-      const [{ data: profile }, { data: txns }] = await Promise.all([
+      const [{ data: profile }, { data: txns }, { data: cardRows }] = await Promise.all([
         supabase.from("profiles").select("monthly_budget").eq("id", user.id).single(),
         supabase
           .from("transactions")
-          .select("id, amount, category, note, source, occurred_at")
+          .select("id, obligation_id, amount, category, note, source, occurred_at")
           .eq("user_id", user.id)
           .gte("occurred_at", monthStart)
           .order("occurred_at", { ascending: false }),
+        supabase
+          .from("obligations")
+          .select("id, name, last4")
+          .eq("user_id", user.id)
+          .eq("type", "credit_card")
+          .order("name", { ascending: true }),
       ]);
 
       if (profile?.monthly_budget != null) setBudget(Number(profile.monthly_budget));
       setTransactions((txns ?? []) as Transaction[]);
+      setCards((cardRows ?? []) as CardOption[]);
     } catch {
       // Unconfigured fallback
     }
@@ -74,6 +90,7 @@ export default function ExpensesPage() {
 
     const { error } = await supabase.from("transactions").insert({
       user_id: user.id,
+      obligation_id: obligationId || null,
       amount: num,
       category,
       note: note.trim() || category,
@@ -83,6 +100,7 @@ export default function ExpensesPage() {
     if (!error) {
       setAmount("");
       setNote("");
+      setObligationId("");
       setShowAdd(false);
       loadData();
     }
@@ -186,10 +204,18 @@ export default function ExpensesPage() {
             >
               <div className="min-w-0">
                 <p className="text-[14px] font-semibold text-deep-slate truncate">{t.note || t.category}</p>
-                <div className="flex items-center gap-2 mt-1">
+                <div className="flex flex-wrap items-center gap-2 mt-1">
                   <span className="px-2 py-0.5 rounded-md bg-slate-track text-[11px] font-medium text-slate-muted">
                     {t.category}
                   </span>
+                  {t.obligation_id && (() => {
+                    const card = cards.find((c) => c.id === t.obligation_id);
+                    return card ? (
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-tint text-[11px] font-medium text-emerald-deep">
+                        {card.name}{card.last4 ? ` ••${card.last4}` : ""}
+                      </span>
+                    ) : null;
+                  })()}
                   <span className="text-[11px] text-slate-muted">via {t.source}</span>
                 </div>
               </div>
@@ -240,6 +266,18 @@ export default function ExpensesPage() {
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
                     {c}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={obligationId}
+                onChange={(e) => setObligationId(e.target.value)}
+                className="w-full min-h-12 px-4 rounded-xl border border-slate-border text-[14px] bg-crisp-white"
+              >
+                <option value="">Paid via: Cash / UPI</option>
+                {cards.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} {c.last4 ? `••${c.last4}` : ""}
                   </option>
                 ))}
               </select>

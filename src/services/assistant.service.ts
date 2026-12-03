@@ -21,8 +21,23 @@ export async function processAssistantCommand(
   const parsed = await parseNaturalLanguage(text, todayIso);
 
   if (parsed.intent === "log_expense") {
+    let matchedCard: { id: string; name: string } | null = null;
+    if (parsed.card_hint) {
+      const { data: cards } = await supabase
+        .from("obligations")
+        .select("id, name")
+        .eq("user_id", userId)
+        .eq("type", "credit_card")
+        .ilike("name", `%${parsed.card_hint}%`)
+        .limit(1);
+      if (cards && cards.length > 0) {
+        matchedCard = cards[0];
+      }
+    }
+
     const { error } = await supabase.from("transactions").insert({
       user_id: userId,
+      obligation_id: matchedCard?.id ?? null,
       amount: parsed.amount,
       category: parsed.category,
       note: parsed.note,
@@ -31,8 +46,9 @@ export async function processAssistantCommand(
     if (error) {
       return { reply: "Could not save expense. Please try again.", action: "error" };
     }
+    const viaCard = matchedCard ? ` on ${matchedCard.name}` : "";
     return {
-      reply: `Logged ₹${parsed.amount.toLocaleString("en-IN")} under ${parsed.category} (${parsed.note}).`,
+      reply: `Logged ₹${parsed.amount.toLocaleString("en-IN")} under ${parsed.category} (${parsed.note})${viaCard}.`,
       action: "log_expense",
     };
   }

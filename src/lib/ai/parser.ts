@@ -8,6 +8,7 @@ export const parsedIntentSchema = z.discriminatedUnion("intent", [
     amount: z.number().positive().max(10_000_000),
     category: z.enum(CATEGORIES),
     note: z.string().max(200),
+    card_hint: z.string().max(60).optional(),
   }),
   z.object({
     intent: z.literal("add_event"),
@@ -86,8 +87,11 @@ function fallbackParse(text: string): ParsedIntent {
     else if (/netflix|movie|spotify|prime/i.test(note)) category = "Entertainment";
     else if (/bill|electricity|wifi|rent|recharge/i.test(note)) category = "Bills";
 
+    const cardMatch = text.match(/(?:on|via|using)\s+([a-z0-9\s]{2,30}?)(?:\s+card)?$/i);
+    const card_hint = cardMatch ? cardMatch[1].trim() : undefined;
+
     if (amount > 0) {
-      return { intent: "log_expense", amount, category, note };
+      return { intent: "log_expense", amount, category, note, card_hint };
     }
   }
 
@@ -116,7 +120,7 @@ export async function parseNaturalLanguage(rawText: string, todayIso: string): P
           "You are a strict JSON intent classifier and extractor for a personal finance and life assistant. " +
           "CRITICAL GLOBAL RULES: " +
           "1. RECURRING / UPCOMING OBLIGATIONS (intent='add_obligation'): Any message describing a subscription, recurring payment, credit card due date, or upcoming bill (keywords like 'subscription', 'every month', 'monthly', 'yearly', 'annual', 'renew', 'due on', 'due date', 'EMI', 'rent', 'credit card') MUST use intent='add_obligation' with obligation_type ('subscription' | 'bill' | 'credit_card'), cycle ('monthly' | 'yearly' | 'one_time'), and due_day (1-31). " +
-          "2. ONE-OFF PAST/PRESENT SPENDING (intent='log_expense'): Only use intent='log_expense' when the user already spent/paid money right now (e.g. '450 coffee', 'spent 1200 uber', 'paid electricity bill 1500'). Categories: Food, Travel, Bills, Shopping, Health, Entertainment, Other. " +
+          "2. ONE-OFF PAST/PRESENT SPENDING (intent='log_expense'): Only use intent='log_expense' when the user already spent/paid money right now (e.g. '450 coffee', 'spent 1200 uber', 'paid electricity bill 1500', '450 coffee on HDFC'). Categories: Food, Travel, Bills, Shopping, Health, Entertainment, Other. If they mention a credit card name (like 'on HDFC' or 'via ICICI'), extract card_hint='HDFC'. " +
           "3. DATES, BIRTHDAYS & EXPIRIES (intent='add_event'): Birthdays/anniversaries (repeat_yearly=true, event_type='birthday'), document/policy expiries without payment (event_type='expiry'), or one-off tasks/reminders (event_type='task'). " +
           "4. QUESTIONS (intent='query_summary'): Asking about spending, budget, upcoming bills, or upcoming events. " +
           "5. Never invent amounts. If unsure, return intent='unknown'.",
@@ -131,6 +135,7 @@ export async function parseNaturalLanguage(rawText: string, todayIso: string): P
             amount: { type: Type.NUMBER },
             category: { type: Type.STRING, enum: [...CATEGORIES] },
             note: { type: Type.STRING },
+            card_hint: { type: Type.STRING, description: "Optional card name if spent on a credit card" },
             event_type: { type: Type.STRING, enum: ["birthday", "task", "expiry"] },
             title: { type: Type.STRING },
             event_date: { type: Type.STRING, description: "YYYY-MM-DD" },
