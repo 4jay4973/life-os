@@ -78,14 +78,26 @@ function createMockSupabase() {
   const supabase = {
     from(table: string) {
       if (table === "transactions") {
+        const filters: Record<string, unknown> = {};
         const b = makeBuilder(table);
-        // Support await supabase.from("transactions").select(...).eq(...).limit(1)
+        b.eq = (col: string, val: unknown) => {
+          filters[col] = val;
+          return b;
+        };
         const origLimit = b.limit;
         b.limit = () =>
-          Object.assign(Promise.resolve({ data: state.transactions, error: null }), {
-            ...b,
-            limit: origLimit,
-          });
+          Object.assign(
+            Promise.resolve({
+              data: state.transactions.filter(
+                (t) => !filters.obligation_id || t.obligation_id === filters.obligation_id
+              ),
+              error: null,
+            }),
+            {
+              ...b,
+              limit: origLimit,
+            }
+          );
         return b;
       }
       return makeBuilder(table);
@@ -136,7 +148,7 @@ test("recordObligationPayment prevents duplicate transactions for same billing p
   assert.equal(state.transactions.length, 1);
 });
 
-test("credit card bill payment does not double-count into transactions and final EMI completes", async () => {
+test("credit card bill payment records card_settlement without double-counting and recurring card bill links credit_card_id", async () => {
   const { supabase, state } = createMockSupabase();
   const card: PayableObligation = {
     id: "card-1",
@@ -155,7 +167,33 @@ test("credit card bill payment does not double-count into transactions and final
     actualAmount: 5000,
     paidDate: "2026-12-10",
   });
-  assert.equal(state.transactions.length, 0);
+  assert.equal(state.transactions.length, 1);
+  assert.equal(state.transactions[0].entry_type, "card_settlement");
+  assert.equal(state.transactions[0].credit_card_id, "card-1");
+
+  const wifiViaCard: PayableObligation = {
+    id: "bill-wifi",
+    type: "bill",
+    name: "Wi-Fi",
+    category: "Bills",
+    amount: 1000,
+    cycle: "monthly",
+    due_day: 5,
+    next_due_date: "2026-12-05",
+    payment_method: "credit_card",
+    credit_card_id: "card-1",
+  };
+  await recordObligationPayment({
+    supabase,
+    userId: "user-1",
+    item: wifiViaCard,
+    actualAmount: 1000,
+    paidDate: "2026-12-05",
+  });
+  assert.equal(state.transactions.length, 2);
+  assert.equal(state.transactions[1].entry_type, "expense");
+  assert.equal(state.transactions[1].obligation_id, "bill-wifi");
+  assert.equal(state.transactions[1].credit_card_id, "card-1");
 
   const finalEmi: PayableObligation = {
     id: "emi-final",

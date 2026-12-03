@@ -50,6 +50,7 @@ type Obligation = {
   end_date: string | null;
   next_due_date: string;
   payment_method: PaymentMethod;
+  credit_card_id: string | null;
   linked_account: string | null;
   status: CommitmentStatus;
   total_loan_amount: number | null;
@@ -73,6 +74,8 @@ type Occurrence = {
 type CardTxn = {
   id: string;
   obligation_id: string | null;
+  credit_card_id: string | null;
+  entry_type: "expense" | "card_settlement" | "refund";
   amount: number;
   category: string;
   note: string;
@@ -127,6 +130,7 @@ export default function RecurringCommitmentsPage() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("upi");
+  const [creditCardId, setCreditCardId] = useState("");
   const [linkedAccount, setLinkedAccount] = useState("");
   const [status, setStatus] = useState<CommitmentStatus>("active");
 
@@ -167,9 +171,9 @@ export default function RecurringCommitmentsPage() {
           .order("due_date", { ascending: false }),
         supabase
           .from("transactions")
-          .select("id, obligation_id, amount, category, note, occurred_at")
+          .select("id, obligation_id, credit_card_id, entry_type, amount, category, note, occurred_at")
           .eq("user_id", user.id)
-          .not("obligation_id", "is", null)
+          .not("credit_card_id", "is", null)
           .gte("occurred_at", twoMonthsAgo)
           .order("occurred_at", { ascending: false }),
       ]);
@@ -225,6 +229,7 @@ export default function RecurringCommitmentsPage() {
     setStartDate(todayIso);
     setEndDate("");
     setPaymentMethod("upi");
+    setCreditCardId("");
     setLinkedAccount("");
     setStatus("active");
     setTotalLoanAmount("");
@@ -250,6 +255,7 @@ export default function RecurringCommitmentsPage() {
     setStartDate(item.start_date ?? todayIso);
     setEndDate(item.end_date ?? "");
     setPaymentMethod(item.payment_method ?? "upi");
+    setCreditCardId(item.credit_card_id ?? "");
     setLinkedAccount(item.linked_account ?? "");
     setStatus(item.status ?? "active");
     setTotalLoanAmount(item.total_loan_amount != null ? String(item.total_loan_amount) : "");
@@ -306,6 +312,7 @@ export default function RecurringCommitmentsPage() {
       end_date: computedEnd,
       next_due_date: nextDueDate,
       payment_method: paymentMethod,
+      credit_card_id: type !== "credit_card" && paymentMethod === "credit_card" ? creditCardId || null : null,
       linked_account: linkedAccount.trim() || null,
       status: type === "emi" && totalInst && paidInst >= totalInst ? "completed" : status,
       total_loan_amount: type === "emi" && totalLoanAmount ? Number.parseFloat(totalLoanAmount) : null,
@@ -358,7 +365,8 @@ export default function RecurringCommitmentsPage() {
 
   function openPayModal(item: Obligation) {
     setPayingItem(item);
-    setActualPaidAmount(String(item.amount));
+    const defaultAmt = item.type === "credit_card" ? getCardStats(item).totalUsed : Number(item.amount);
+    setActualPaidAmount(String(defaultAmt));
     setPaidDate(todayIso);
   }
 
@@ -409,10 +417,20 @@ export default function RecurringCommitmentsPage() {
   function getCardStats(card: Obligation) {
     const cycleStart = getCycleStartIso(card.billing_day);
     const txnsInCycle = cardTxns.filter(
-      (t) => t.obligation_id === card.id && t.occurred_at >= cycleStart
+      (t) => t.credit_card_id === card.id && t.occurred_at >= cycleStart
     );
-    const swipedSpend = txnsInCycle.reduce((s, t) => s + Number(t.amount), 0);
-    const totalUsed = swipedSpend + (card.status === "completed" ? 0 : Number(card.amount));
+    const cycleExpenses = txnsInCycle
+      .filter((t) => t.entry_type === "expense")
+      .reduce((s, t) => s + Number(t.amount), 0);
+    const cycleRefunds = txnsInCycle
+      .filter((t) => t.entry_type === "refund")
+      .reduce((s, t) => s + Number(t.amount), 0);
+    const cycleSettlements = txnsInCycle
+      .filter((t) => t.entry_type === "card_settlement")
+      .reduce((s, t) => s + Number(t.amount), 0);
+
+    const openingBill = card.status === "completed" ? 0 : Number(card.amount);
+    const totalUsed = Math.max(0, openingBill + cycleExpenses - cycleRefunds - cycleSettlements);
     const limit = card.credit_limit ? Number(card.credit_limit) : null;
     const remaining = limit != null ? Math.max(0, limit - totalUsed) : null;
     const utilPct = limit && limit > 0 ? Math.min(100, Math.round((totalUsed / limit) * 100)) : 0;
@@ -883,10 +901,24 @@ export default function RecurringCommitmentsPage() {
                     >
                       <div>
                         <p className="font-medium text-deep-slate">{t.note || t.category}</p>
-                        <p className="text-[11px] text-slate-muted">{t.occurred_at.slice(0, 10)}</p>
+                        <p className="text-[11px] text-slate-muted">
+                          {t.occurred_at.slice(0, 10)} • {t.category}
+                          {t.entry_type === "card_settlement"
+                            ? " • Bill Payment"
+                            : t.entry_type === "refund"
+                              ? " • Refund"
+                              : ""}
+                        </p>
                       </div>
-                      <span className="font-semibold text-deep-slate tabular-nums">
-                        ₹{Number(t.amount).toLocaleString("en-IN")}
+                      <span
+                        className={`font-semibold tabular-nums ${
+                          t.entry_type === "card_settlement" || t.entry_type === "refund"
+                            ? "text-emerald-deep"
+                            : "text-deep-slate"
+                        }`}
+                      >
+                        {t.entry_type === "card_settlement" || t.entry_type === "refund" ? "-" : ""}₹
+                        {Number(t.amount).toLocaleString("en-IN")}
                       </span>
                     </div>
                   ))
@@ -1072,6 +1104,43 @@ export default function RecurringCommitmentsPage() {
                   </div>
                 </label>
               </div>
+
+              {type !== "credit_card" && paymentMethod === "credit_card" && (
+                <label className="flex flex-col gap-1">
+                  <span className="text-[12px] font-medium text-slate-muted">Select Credit Card</span>
+                  {items.filter((i) => i.type === "credit_card").length === 0 ? (
+                    <div className="p-3 rounded-xl bg-amber-tint text-amber-alert text-[12px] flex items-center justify-between">
+                      <span>No credit cards saved yet.</span>
+                      <button
+                        type="button"
+                        onClick={() => setType("credit_card")}
+                        className="font-semibold underline"
+                      >
+                        Add Credit Card →
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="relative">
+                      <select
+                        required
+                        value={creditCardId}
+                        onChange={(e) => setCreditCardId(e.target.value)}
+                        className="w-full min-h-11 pl-4 pr-9 rounded-xl border border-slate-border text-[14px] bg-crisp-white appearance-none"
+                      >
+                        <option value="">Choose a saved card...</option>
+                        {items
+                          .filter((i) => i.type === "credit_card")
+                          .map((c) => (
+                            <option key={c.id} value={c.id}>
+                              💳 {c.name} {c.last4 ? `••${c.last4}` : ""}
+                            </option>
+                          ))}
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-slate-muted pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                    </div>
+                  )}
+                </label>
+              )}
 
               {/* EMI Specific Fields */}
               {type === "emi" && (

@@ -11,6 +11,8 @@ export type PayableObligation = {
   due_day: number;
   end_date?: string | null;
   next_due_date: string;
+  payment_method?: string;
+  credit_card_id?: string | null;
   status?: "active" | "paused" | "completed" | "cancelled";
   total_installments?: number | null;
   paid_installments?: number;
@@ -44,7 +46,7 @@ export async function recordObligationPayment(params: {
 
   // 2. Guard against duplicate transaction in the same month for non-weekly schedules
   let txnId: string | null = existingOcc?.transaction_id ?? null;
-  if (!txnId && item.type !== "credit_card" && actualAmount > 0) {
+  if (!txnId && actualAmount > 0) {
     let duplicateInMonth = false;
     if (item.cycle !== "weekly") {
       const monthPrefix = paidDate.slice(0, 7);
@@ -68,14 +70,27 @@ export async function recordObligationPayment(params: {
     }
 
     if (!duplicateInMonth) {
+      const isCardBillPayment = item.type === "credit_card";
+      const linkedCardId = isCardBillPayment
+        ? item.id
+        : item.payment_method === "credit_card"
+          ? (item.credit_card_id ?? null)
+          : null;
+
       const { data: txn } = await supabase
         .from("transactions")
         .insert({
           user_id: userId,
           obligation_id: item.id,
+          credit_card_id: linkedCardId,
+          entry_type: isCardBillPayment ? "card_settlement" : "expense",
           amount: actualAmount,
-          category: item.type === "subscription" ? "Entertainment" : item.category || "Bills",
-          note: `${item.name} (Paid)`,
+          category: isCardBillPayment
+            ? "Bills"
+            : item.type === "subscription"
+              ? "Entertainment"
+              : item.category || "Bills",
+          note: isCardBillPayment ? `${item.name} Bill Payment` : `${item.name} (Paid)`,
           source: "web",
           occurred_at: `${paidDate}T12:00:00Z`,
         })

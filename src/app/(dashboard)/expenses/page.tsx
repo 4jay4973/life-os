@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
 import { Plus, Search, Trash2, Pencil, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { CATEGORIES } from "@/lib/validation";
@@ -9,6 +10,8 @@ import { getLocalTodayIso } from "@/lib/recurrence";
 type Transaction = {
   id: string;
   obligation_id: string | null;
+  credit_card_id: string | null;
+  entry_type: "expense" | "card_settlement" | "refund";
   amount: number;
   category: string;
   note: string;
@@ -35,7 +38,9 @@ export default function ExpensesPage() {
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("Food");
   const [note, setNote] = useState("");
-  const [obligationId, setObligationId] = useState("");
+  const [payMethod, setPayMethod] = useState<"cash_upi" | "credit_card">("cash_upi");
+  const [creditCardId, setCreditCardId] = useState("");
+  const [entryType, setEntryType] = useState<"expense" | "refund">("expense");
 
   const loadData = useCallback(async () => {
     try {
@@ -50,7 +55,7 @@ export default function ExpensesPage() {
         supabase.from("profiles").select("monthly_budget").eq("id", user.id).single(),
         supabase
           .from("transactions")
-          .select("id, obligation_id, amount, category, note, source, occurred_at")
+          .select("id, obligation_id, credit_card_id, entry_type, amount, category, note, source, occurred_at")
           .eq("user_id", user.id)
           .gte("occurred_at", monthStart)
           .order("occurred_at", { ascending: false }),
@@ -85,7 +90,9 @@ export default function ExpensesPage() {
     setAmount("");
     setCategory("Food");
     setNote("");
-    setObligationId("");
+    setPayMethod("cash_upi");
+    setCreditCardId("");
+    setEntryType("expense");
     setShowAdd(true);
   }
 
@@ -94,7 +101,10 @@ export default function ExpensesPage() {
     setAmount(String(t.amount));
     setCategory((CATEGORIES.includes(t.category as (typeof CATEGORIES)[number]) ? t.category : "Other") as (typeof CATEGORIES)[number]);
     setNote(t.note);
-    setObligationId(t.obligation_id ?? "");
+    const cardId = t.credit_card_id ?? (cards.some((c) => c.id === t.obligation_id) ? t.obligation_id : "");
+    setPayMethod(cardId ? "credit_card" : "cash_upi");
+    setCreditCardId(cardId ?? "");
+    setEntryType(t.entry_type === "refund" ? "refund" : "expense");
     setShowAdd(true);
   }
 
@@ -103,6 +113,7 @@ export default function ExpensesPage() {
     if (saving) return;
     const num = Number.parseFloat(amount);
     if (!Number.isFinite(num) || num <= 0) return;
+    if (payMethod === "credit_card" && !creditCardId) return;
 
     setSaving(true);
     try {
@@ -112,8 +123,10 @@ export default function ExpensesPage() {
       } = await supabase.auth.getUser();
       if (!user) return;
 
+      const selectedCard = payMethod === "credit_card" ? creditCardId || null : null;
       const payload = {
-        obligation_id: obligationId || null,
+        credit_card_id: selectedCard,
+        entry_type: entryType,
         amount: num,
         category,
         note: note.trim() || category,
@@ -131,7 +144,9 @@ export default function ExpensesPage() {
         setEditingId(null);
         setAmount("");
         setNote("");
-        setObligationId("");
+        setPayMethod("cash_upi");
+        setCreditCardId("");
+        setEntryType("expense");
         setShowAdd(false);
         loadData();
       }
@@ -146,11 +161,19 @@ export default function ExpensesPage() {
     setTransactions((prev) => prev.filter((t) => t.id !== id));
   }
 
-  const totalSpent = transactions.reduce((sum, t) => sum + Number(t.amount), 0);
+  // Exclude credit card bill settlements to prevent double-counting
+  const visibleTransactions = transactions.filter((t) => t.entry_type !== "card_settlement");
+  const totalSpent = Math.max(
+    0,
+    visibleTransactions.reduce(
+      (sum, t) => (t.entry_type === "refund" ? sum - Number(t.amount) : sum + Number(t.amount)),
+      0
+    )
+  );
   const pct = budget > 0 ? Math.min(100, Math.round((totalSpent / budget) * 100)) : 0;
   const remaining = Math.max(0, budget - totalSpent);
 
-  const filtered = transactions.filter((t) => {
+  const filtered = visibleTransactions.filter((t) => {
     const matchCat = selectedCategory === "All" || t.category === selectedCategory;
     const q = search.trim().toLowerCase();
     const matchSearch = !q || t.note.toLowerCase().includes(q) || t.category.toLowerCase().includes(q);
@@ -243,7 +266,8 @@ export default function ExpensesPage() {
                     {t.category}
                   </span>
                   {(() => {
-                    const card = t.obligation_id ? cards.find((c) => c.id === t.obligation_id) : null;
+                    const cardId = t.credit_card_id ?? t.obligation_id;
+                    const card = cardId ? cards.find((c) => c.id === cardId) : null;
                     return card ? (
                       <span className="px-2 py-0.5 rounded-md bg-emerald-tint text-[11px] font-semibold text-emerald-deep">
                         💳 {card.name}{card.last4 ? ` ••${card.last4}` : ""}
@@ -254,12 +278,21 @@ export default function ExpensesPage() {
                       </span>
                     );
                   })()}
+                  {t.entry_type === "refund" && (
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-tint text-[11px] font-semibold text-emerald-deep">
+                      Refund
+                    </span>
+                  )}
                   <span className="text-[11px] text-slate-muted">via {t.source}</span>
                 </div>
               </div>
               <div className="flex items-center gap-1 shrink-0">
-                <span className="text-[14px] font-bold text-deep-slate tabular-nums mr-1">
-                  -₹{Number(t.amount).toLocaleString("en-IN")}
+                <span
+                  className={`text-[14px] font-bold tabular-nums mr-1 ${
+                    t.entry_type === "refund" ? "text-emerald-deep" : "text-deep-slate"
+                  }`}
+                >
+                  {t.entry_type === "refund" ? "+" : "-"}₹{Number(t.amount).toLocaleString("en-IN")}
                 </span>
                 <button
                   type="button"
@@ -296,19 +329,32 @@ export default function ExpensesPage() {
               </button>
             </div>
             <form onSubmit={handleSave} className="flex flex-col gap-3">
-              <label className="flex flex-col gap-1">
-                <span className="text-[12px] font-medium text-slate-muted">Amount (₹)</span>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="1"
-                  required
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="e.g., 450"
-                  className="w-full min-h-11 px-4 rounded-xl border border-slate-border text-[15px] focus:outline-none focus:border-emerald-green"
-                />
-              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="flex flex-col gap-1">
+                  <span className="text-[12px] font-medium text-slate-muted">Amount (₹)</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="1"
+                    required
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    placeholder="e.g., 450"
+                    className="w-full min-h-11 px-4 rounded-xl border border-slate-border text-[15px] focus:outline-none focus:border-emerald-green"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="text-[12px] font-medium text-slate-muted">Type</span>
+                  <select
+                    value={entryType}
+                    onChange={(e) => setEntryType(e.target.value as "expense" | "refund")}
+                    className="w-full min-h-11 px-3 rounded-xl border border-slate-border text-[14px] bg-crisp-white"
+                  >
+                    <option value="expense">Expense</option>
+                    <option value="refund">Refund</option>
+                  </select>
+                </label>
+              </div>
               <label className="flex flex-col gap-1">
                 <span className="text-[12px] font-medium text-slate-muted">Category</span>
                 <select
@@ -326,18 +372,47 @@ export default function ExpensesPage() {
               <label className="flex flex-col gap-1">
                 <span className="text-[12px] font-medium text-slate-muted">Payment Method</span>
                 <select
-                  value={obligationId}
-                  onChange={(e) => setObligationId(e.target.value)}
+                  value={payMethod}
+                  onChange={(e) => {
+                    const next = e.target.value as "cash_upi" | "credit_card";
+                    setPayMethod(next);
+                    if (next === "credit_card" && !creditCardId && cards.length > 0) {
+                      setCreditCardId(cards[0].id);
+                    }
+                  }}
                   className="w-full min-h-11 px-4 rounded-xl border border-slate-border text-[14px] bg-crisp-white"
                 >
-                  <option value="">Cash / UPI</option>
-                  {cards.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      💳 {c.name} {c.last4 ? `••${c.last4}` : ""}
-                    </option>
-                  ))}
+                  <option value="cash_upi">Cash / UPI</option>
+                  <option value="credit_card">Credit Card</option>
                 </select>
               </label>
+              {payMethod === "credit_card" && (
+                <label className="flex flex-col gap-1">
+                  <span className="text-[12px] font-medium text-slate-muted">Select Credit Card</span>
+                  {cards.length === 0 ? (
+                    <div className="p-3 rounded-xl bg-amber-tint text-amber-alert text-[12px] flex items-center justify-between">
+                      <span>No credit cards saved yet.</span>
+                      <Link href="/bills" className="font-semibold underline">
+                        Add Card →
+                      </Link>
+                    </div>
+                  ) : (
+                    <select
+                      required
+                      value={creditCardId}
+                      onChange={(e) => setCreditCardId(e.target.value)}
+                      className="w-full min-h-11 px-4 rounded-xl border border-slate-border text-[14px] bg-crisp-white"
+                    >
+                      <option value="">Choose a card...</option>
+                      {cards.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          💳 {c.name} {c.last4 ? `••${c.last4}` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </label>
+              )}
               <label className="flex flex-col gap-1">
                 <span className="text-[12px] font-medium text-slate-muted">Note</span>
                 <input
@@ -351,9 +426,10 @@ export default function ExpensesPage() {
               </label>
               <button
                 type="submit"
-                className="w-full min-h-12 mt-1 rounded-2xl bg-emerald-green text-on-emerald-green font-semibold text-[15px] hover:bg-emerald-deep hover:text-crisp-white transition-colors"
+                disabled={saving || (payMethod === "credit_card" && cards.length === 0)}
+                className="w-full min-h-12 mt-1 rounded-2xl bg-emerald-green text-on-emerald-green font-semibold text-[15px] hover:bg-emerald-deep hover:text-crisp-white transition-colors disabled:opacity-60"
               >
-                {editingId ? "Update Expense" : "Save Expense"}
+                {saving ? "Saving..." : editingId ? "Update Expense" : "Save Expense"}
               </button>
             </form>
           </div>

@@ -56,10 +56,14 @@ export default function HomeBriefingPage() {
 
       const [{ data: profile }, { data: txns }, { data: bills }, { data: events }] = await Promise.all([
         supabase.from("profiles").select("display_name, monthly_budget").eq("id", user.id).single(),
-        supabase.from("transactions").select("amount").eq("user_id", user.id).gte("occurred_at", monthStart),
+        supabase
+          .from("transactions")
+          .select("amount, entry_type")
+          .eq("user_id", user.id)
+          .gte("occurred_at", monthStart),
         supabase
           .from("obligations")
-          .select("id, name, category, last4, amount, cycle, due_day, end_date, next_due_date, type, status, total_installments, paid_installments, is_paid_current")
+          .select("id, name, category, last4, amount, cycle, due_day, end_date, next_due_date, type, payment_method, credit_card_id, status, total_installments, paid_installments, is_paid_current")
           .eq("user_id", user.id)
           .eq("status", "active")
           .eq("is_paid_current", false)
@@ -77,7 +81,16 @@ export default function HomeBriefingPage() {
 
       if (profile?.display_name) setDisplayName(profile.display_name);
       if (profile?.monthly_budget != null) setMonthlyBudget(Number(profile.monthly_budget));
-      setSpentMonth((txns ?? []).reduce((sum, t) => sum + Number(t.amount), 0));
+      setSpentMonth(
+        Math.max(
+          0,
+          (txns ?? []).reduce((sum, t) => {
+            if (t.entry_type === "card_settlement") return sum;
+            if (t.entry_type === "refund") return sum - Number(t.amount);
+            return sum + Number(t.amount);
+          }, 0)
+        )
+      );
       setUpcomingBills((bills ?? []) as Obligation[]);
       setUpcomingEvents((events ?? []) as EventItem[]);
     } catch {

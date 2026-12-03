@@ -38,6 +38,8 @@ export async function processAssistantCommand(
     const { error } = await supabase.from("transactions").insert({
       user_id: userId,
       obligation_id: matchedCard?.id ?? null,
+      credit_card_id: matchedCard?.id ?? null,
+      entry_type: "expense",
       amount: parsed.amount,
       category: parsed.category,
       note: parsed.note,
