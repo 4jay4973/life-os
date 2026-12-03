@@ -368,12 +368,18 @@ export default function RecurringCommitmentsPage() {
       } = await supabase.auth.getUser();
       if (!user) return;
 
+      const expectedDue =
+        payingItem.type === "credit_card"
+          ? getCardStats(payingItem).currentBillDue
+          : Number(payingItem.amount);
+
       await recordObligationPayment({
         supabase,
         userId: user.id,
         item: payingItem,
         actualAmount: actual,
         paidDate: payDate,
+        expectedDueAmount: expectedDue,
       });
 
       setPayingItem(null);
@@ -629,11 +635,26 @@ export default function RecurringCommitmentsPage() {
                     <div className="flex items-center justify-between text-[12px] tabular-nums">
                       <span className="text-slate-muted">
                         Used: <strong className="text-deep-slate">₹{stats.totalUsed.toLocaleString("en-IN")}</strong>
+                        {stats.emiBlocked > 0 && (
+                          <span className="text-[11px] text-slate-muted"> (EMI: ₹{stats.emiBlocked.toLocaleString("en-IN")})</span>
+                        )}
                       </span>
                       <span className={stats.utilPct > 30 ? "text-amber-alert font-semibold" : "text-emerald-deep font-medium"}>
                         Left: ₹{stats.remaining?.toLocaleString("en-IN")} ({stats.utilPct}%)
                       </span>
                     </div>
+                    {(stats.currentBillDue > 0 || stats.cycleSettlements > 0) && (
+                      <div className="flex items-center justify-between text-[11px] tabular-nums">
+                        <span className="text-slate-muted">
+                          Bill Due: <strong className="text-deep-slate">₹{stats.currentBillDue.toLocaleString("en-IN")}</strong>
+                        </span>
+                        {stats.cycleSettlements > 0 && (
+                          <span className="text-emerald-deep font-medium">
+                            Paid: ₹{stats.cycleSettlements.toLocaleString("en-IN")}
+                          </span>
+                        )}
+                      </div>
+                    )}
                     <div className="w-full h-1.5 rounded-full bg-slate-track overflow-hidden">
                       <div
                         className={`h-full rounded-full ${
@@ -684,24 +705,31 @@ export default function RecurringCommitmentsPage() {
                     </button>
                   </div>
 
-                  {isPaid ? (
-                    <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-tint text-emerald-deep text-[12px] font-semibold">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      {item.status === "completed" ? "Completed" : "Paid"}
-                    </span>
-                  ) : item.status === "active" && payableAmount > 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => openPayModal(item)}
-                      className="px-3.5 py-1.5 rounded-full bg-emerald-tint text-emerald-deep text-[12px] font-semibold hover:bg-emerald-green hover:text-on-emerald-green transition-colors"
-                    >
-                      Mark Paid
-                    </button>
-                  ) : item.status === "active" ? (
-                    <span className="px-3 py-1 rounded-full bg-slate-track text-slate-muted text-[11px] font-medium">
-                      No bill due
-                    </span>
-                  ) : null}
+                  <div className="flex items-center gap-1.5">
+                    {isCard && stats && stats.cycleSettlements > 0 && stats.currentBillDue > 0 && (
+                      <span className="px-2.5 py-1 rounded-full bg-amber-tint text-amber-alert text-[11px] font-semibold">
+                        Partially Paid
+                      </span>
+                    )}
+                    {isPaid ? (
+                      <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-tint text-emerald-deep text-[12px] font-semibold">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        {item.status === "completed" ? "Completed" : "Paid"}
+                      </span>
+                    ) : item.status === "active" && payableAmount > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => openPayModal(item)}
+                        className="px-3.5 py-1.5 rounded-full bg-emerald-tint text-emerald-deep text-[12px] font-semibold hover:bg-emerald-green hover:text-on-emerald-green transition-colors"
+                      >
+                        {isCard ? "Pay Bill" : "Mark Paid"}
+                      </button>
+                    ) : item.status === "active" ? (
+                      <span className="px-3 py-1 rounded-full bg-slate-track text-slate-muted text-[11px] font-medium">
+                        No bill due
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
               </article>
             );
@@ -719,7 +747,9 @@ export default function RecurringCommitmentsPage() {
           <div className="w-full max-w-[390px] bg-crisp-white rounded-t-3xl p-6 flex flex-col gap-4">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-[18px] font-bold text-deep-slate">Record Payment</h2>
+                <h2 className="text-[18px] font-bold text-deep-slate">
+                  {payingItem.type === "credit_card" ? "Pay Card Bill" : "Record Payment"}
+                </h2>
                 <p className="text-[12px] text-slate-muted">
                   {payingItem.name} • Due {payingItem.next_due_date}
                 </p>
@@ -736,7 +766,7 @@ export default function RecurringCommitmentsPage() {
                 <input
                   type="number"
                   step="0.01"
-                  min="0"
+                  min="0.01"
                   required
                   value={actualPaidAmount}
                   onChange={(e) => setActualPaidAmount(e.target.value)}
@@ -921,13 +951,23 @@ export default function RecurringCommitmentsPage() {
                 )}
               </div>
 
-              <button
-                type="button"
-                onClick={() => openPayModal(selectedCard)}
-                className="w-full min-h-12 rounded-2xl bg-emerald-green text-on-emerald-green font-semibold text-[15px] hover:bg-emerald-deep hover:text-crisp-white transition-colors"
-              >
-                Pay Card Bill
-              </button>
+              {stats.currentBillDue > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const card = selectedCard;
+                    setSelectedCard(null);
+                    openPayModal(card);
+                  }}
+                  className="w-full min-h-12 rounded-2xl bg-emerald-green text-on-emerald-green font-semibold text-[15px] hover:bg-emerald-deep hover:text-crisp-white transition-colors"
+                >
+                  Pay Card Bill (₹{stats.currentBillDue.toLocaleString("en-IN")})
+                </button>
+              ) : (
+                <div className="w-full min-h-11 rounded-2xl bg-slate-track text-slate-muted font-medium text-[13px] flex items-center justify-center">
+                  Current Bill Settled (₹0 due)
+                </div>
+              )}
             </div>
           </div>
         );

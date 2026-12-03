@@ -29,89 +29,98 @@ export async function recordObligationPayment(params: {
   item: PayableObligation;
   actualAmount: number;
   paidDate: string;
+  expectedDueAmount?: number;
 }): Promise<{ alreadyPaid: boolean }> {
-  const { supabase, userId, item, actualAmount, paidDate } = params;
+  const { supabase, userId, item, actualAmount, paidDate, expectedDueAmount } = params;
 
-  // 1. Idempotency check on obligation_occurrences for this exact due_date
-  const { data: existingOcc } = await supabase
-    .from("obligation_occurrences")
-    .select("id, status, transaction_id")
-    .eq("obligation_id", item.id)
-    .eq("due_date", item.next_due_date)
-    .maybeSingle();
+  if (actualAmount <= 0) {
+    return { alreadyPaid: false };
+  }
 
-  if (existingOcc?.status === "paid") {
+  // 1. Idempotency check on obligation_occurrences for non-credit-card items
+  if (item.type !== "credit_card") {
+    const { data: existingOcc } = await supabase
+      .from("obligation_occurrences")
+      .select("id, status, transaction_id")
+      .eq("obligation_id", item.id)
+      .eq("due_date", item.next_due_date)
+      .maybeSingle();
+
+    if (existingOcc?.status === "paid") {
+      return { alreadyPaid: true };
+    }
+  } else if (item.is_paid_current) {
     return { alreadyPaid: true };
   }
 
-  // 2. Guard against duplicate transaction in the same month for non-weekly schedules
-  let txnId: string | null = existingOcc?.transaction_id ?? null;
-  if (!txnId && actualAmount > 0) {
-    let duplicateInMonth = false;
-    if (item.cycle !== "weekly") {
-      const monthPrefix = paidDate.slice(0, 7);
-      const monthStart = `${monthPrefix}-01T00:00:00Z`;
-      const [y, m] = monthPrefix.split("-").map(Number);
-      const nextMonth = m === 12 ? `${y + 1}-01-01T00:00:00Z` : `${y}-${String(m + 1).padStart(2, "0")}-01T00:00:00Z`;
+  // 2. Guard against duplicate transaction in the same month for non-weekly, non-card schedules
+  let txnId: string | null = null;
+  let duplicateInMonth = false;
+  if (item.type !== "credit_card" && item.cycle !== "weekly") {
+    const monthPrefix = paidDate.slice(0, 7);
+    const monthStart = `${monthPrefix}-01T00:00:00Z`;
+    const [y, m] = monthPrefix.split("-").map(Number);
+    const nextMonth = m === 12 ? `${y + 1}-01-01T00:00:00Z` : `${y}-${String(m + 1).padStart(2, "0")}-01T00:00:00Z`;
 
-      const { data: existingTxns } = await supabase
-        .from("transactions")
-        .select("id")
-        .eq("user_id", userId)
-        .eq("obligation_id", item.id)
-        .gte("occurred_at", monthStart)
-        .lt("occurred_at", nextMonth)
-        .limit(1);
+    const { data: existingTxns } = await supabase
+      .from("transactions")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("obligation_id", item.id)
+      .gte("occurred_at", monthStart)
+      .lt("occurred_at", nextMonth)
+      .limit(1);
 
-      if (existingTxns && existingTxns.length > 0) {
-        txnId = existingTxns[0].id;
-        duplicateInMonth = true;
-      }
-    }
-
-    if (!duplicateInMonth) {
-      const isCardBillPayment = item.type === "credit_card";
-      const linkedCardId = isCardBillPayment
-        ? item.id
-        : item.payment_method === "credit_card"
-          ? (item.credit_card_id ?? null)
-          : null;
-
-      const { data: txn } = await supabase
-        .from("transactions")
-        .insert({
-          user_id: userId,
-          obligation_id: item.id,
-          credit_card_id: linkedCardId,
-          entry_type: isCardBillPayment ? "card_settlement" : "expense",
-          amount: actualAmount,
-          category: isCardBillPayment
-            ? "Bills"
-            : item.type === "subscription"
-              ? "Entertainment"
-              : item.category || "Bills",
-          note: isCardBillPayment ? `${item.name} Bill Payment` : `${item.name} (Paid)`,
-          source: "web",
-          occurred_at: `${paidDate}T12:00:00Z`,
-        })
-        .select("id")
-        .single();
-      txnId = txn?.id ?? null;
+    if (existingTxns && existingTxns.length > 0) {
+      txnId = existingTxns[0].id;
+      duplicateInMonth = true;
     }
   }
 
-  // 3. Upsert occurrence as paid (keeping current due_date intact)
+  if (!duplicateInMonth) {
+    const isCardBillPayment = item.type === "credit_card";
+    const linkedCardId = isCardBillPayment
+      ? item.id
+      : item.payment_method === "credit_card"
+        ? (item.credit_card_id ?? null)
+        : null;
+
+    const { data: txn } = await supabase
+      .from("transactions")
+      .insert({
+        user_id: userId,
+        obligation_id: item.id,
+        credit_card_id: linkedCardId,
+        entry_type: isCardBillPayment ? "card_settlement" : "expense",
+        amount: actualAmount,
+        category: isCardBillPayment
+          ? "Bills"
+          : item.type === "subscription"
+            ? "Entertainment"
+            : item.category || "Bills",
+        note: isCardBillPayment ? `${item.name} Bill Payment` : `${item.name} (Paid)`,
+        source: "web",
+        occurred_at: `${paidDate}T12:00:00Z`,
+      })
+      .select("id")
+      .single();
+    txnId = txn?.id ?? null;
+  }
+
+  // 3. Upsert occurrence
   const paidCountBefore = item.paid_installments ?? 0;
   const currentInstallment = item.type === "emi" ? paidCountBefore + 1 : null;
+  const targetDue = expectedDueAmount ?? Number(item.amount);
+  const isFullCardPayment = item.type === "credit_card" ? actualAmount >= targetDue : true;
 
   await supabase.from("obligation_occurrences").upsert(
     {
       user_id: userId,
       obligation_id: item.id,
       due_date: item.next_due_date,
-      expected_amount: Number(item.amount),
+      expected_amount: targetDue,
       actual_amount: actualAmount,
-      status: "paid",
+      status: isFullCardPayment ? "paid" : "upcoming",
       paid_at: paidDate,
       installment_number: currentInstallment,
       transaction_id: txnId,
@@ -119,7 +128,7 @@ export async function recordObligationPayment(params: {
     { onConflict: "obligation_id,due_date" }
   );
 
-  // 4. Mark current period paid WITHOUT advancing next_due_date until next month begins
+  // 4. Mark current period paid ONLY if full payment (supports partial card settlements)
   const newPaidInstallments = item.type === "emi" ? paidCountBefore + 1 : paidCountBefore;
   const emiFinished =
     item.type === "emi" &&
@@ -131,7 +140,7 @@ export async function recordObligationPayment(params: {
     .from("obligations")
     .update({
       paid_installments: newPaidInstallments,
-      is_paid_current: true,
+      is_paid_current: isFullCardPayment,
       status: emiFinished || isOneTime ? "completed" : "active",
     })
     .eq("id", item.id);

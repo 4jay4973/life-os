@@ -164,12 +164,26 @@ test("credit card bill payment records card_settlement without double-counting a
     supabase,
     userId: "user-1",
     item: card,
-    actualAmount: 5000,
-    paidDate: "2026-12-10",
+    actualAmount: 2000,
+    paidDate: "2026-12-08",
+    expectedDueAmount: 5000,
   });
   assert.equal(state.transactions.length, 1);
   assert.equal(state.transactions[0].entry_type, "card_settlement");
   assert.equal(state.transactions[0].credit_card_id, "card-1");
+  assert.equal(state.obligationUpdates[0].is_paid_current, false);
+
+  // Top-up remaining ₹3,000 -> marks card bill fully paid
+  await recordObligationPayment({
+    supabase,
+    userId: "user-1",
+    item: card,
+    actualAmount: 3000,
+    paidDate: "2026-12-10",
+    expectedDueAmount: 3000,
+  });
+  assert.equal(state.transactions.length, 2);
+  assert.equal(state.obligationUpdates[1].is_paid_current, true);
 
   const wifiViaCard: PayableObligation = {
     id: "bill-wifi",
@@ -190,10 +204,10 @@ test("credit card bill payment records card_settlement without double-counting a
     actualAmount: 1000,
     paidDate: "2026-12-05",
   });
-  assert.equal(state.transactions.length, 2);
-  assert.equal(state.transactions[1].entry_type, "expense");
-  assert.equal(state.transactions[1].obligation_id, "bill-wifi");
-  assert.equal(state.transactions[1].credit_card_id, "card-1");
+  assert.equal(state.transactions.length, 3);
+  assert.equal(state.transactions[2].entry_type, "expense");
+  assert.equal(state.transactions[2].obligation_id, "bill-wifi");
+  assert.equal(state.transactions[2].credit_card_id, "card-1");
 
   const finalEmi: PayableObligation = {
     id: "emi-final",
