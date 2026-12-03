@@ -28,6 +28,7 @@ import {
   type RecurrenceCycle,
 } from "@/lib/recurrence";
 import { recordObligationPayment, rolloverDueObligations } from "@/lib/payments";
+import { computeCardStats } from "@/lib/card-stats";
 
 type CommitmentType = "credit_card" | "bill" | "subscription" | "emi" | "upi_mandate" | "other";
 type CommitmentStatus = "active" | "paused" | "completed" | "cancelled";
@@ -83,23 +84,6 @@ type CardTxn = {
 };
 
 const COMMITMENT_CATEGORIES = ["Bills", "Loan/EMI", "Entertainment", "Food", "Travel", "Health", "Other"];
-
-function getCycleStartIso(billingDay: number | null): string {
-  const now = new Date();
-  const day = billingDay ?? 1;
-  let year = now.getUTCFullYear();
-  let month = now.getUTCMonth();
-  if (now.getUTCDate() < day) {
-    month -= 1;
-    if (month < 0) {
-      month = 11;
-      year -= 1;
-    }
-  }
-  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  const clamped = Math.min(day, daysInMonth);
-  return new Date(Date.UTC(year, month, clamped)).toISOString();
-}
 
 export default function RecurringCommitmentsPage() {
   const [items, setItems] = useState<Obligation[]>([]);
@@ -365,7 +349,7 @@ export default function RecurringCommitmentsPage() {
 
   function openPayModal(item: Obligation) {
     setPayingItem(item);
-    const defaultAmt = item.type === "credit_card" ? getCardStats(item).totalUsed : Number(item.amount);
+    const defaultAmt = item.type === "credit_card" ? getCardStats(item).currentBillDue : Number(item.amount);
     setActualPaidAmount(String(defaultAmt));
     setPaidDate(todayIso);
   }
@@ -415,30 +399,11 @@ export default function RecurringCommitmentsPage() {
   }
 
   function getCardStats(card: Obligation) {
-    const cycleStart = getCycleStartIso(card.billing_day);
-    const txnsInCycle = cardTxns.filter(
-      (t) => t.credit_card_id === card.id && t.occurred_at >= cycleStart
-    );
-    const cycleExpenses = txnsInCycle
-      .filter((t) => t.entry_type === "expense")
-      .reduce((s, t) => s + Number(t.amount), 0);
-    const cycleRefunds = txnsInCycle
-      .filter((t) => t.entry_type === "refund")
-      .reduce((s, t) => s + Number(t.amount), 0);
-    const cycleSettlements = txnsInCycle
-      .filter((t) => t.entry_type === "card_settlement")
-      .reduce((s, t) => s + Number(t.amount), 0);
-
-    const openingBill = card.status === "completed" ? 0 : Number(card.amount);
-    const totalUsed = Math.max(0, openingBill + cycleExpenses - cycleRefunds - cycleSettlements);
-    const limit = card.credit_limit ? Number(card.credit_limit) : null;
-    const remaining = limit != null ? Math.max(0, limit - totalUsed) : null;
-    const utilPct = limit && limit > 0 ? Math.min(100, Math.round((totalUsed / limit) * 100)) : 0;
-    return { txnsInCycle, totalUsed, limit, remaining, utilPct };
+    return computeCardStats(card, cardTxns, items);
   }
 
   function getPayableAmount(item: Obligation): number {
-    return item.type === "credit_card" ? getCardStats(item).totalUsed : Number(item.amount);
+    return item.type === "credit_card" ? getCardStats(item).currentBillDue : Number(item.amount);
   }
 
   const activeItems = items.filter((i) => i.status === "active");
@@ -643,8 +608,8 @@ export default function RecurringCommitmentsPage() {
                   <div className="pt-2 border-t border-slate-border flex flex-col gap-1.5">
                     <div className="flex justify-between text-[11px] text-slate-muted tabular-nums">
                       <span>
-                        Installment <strong className="text-deep-slate">{item.paid_installments}/{item.total_installments}</strong>{" "}
-                        ({Math.max(0, item.total_installments - item.paid_installments)} left)
+                        <strong className="text-deep-slate">{item.paid_installments}/{item.total_installments}</strong> Paid (
+                        {Math.max(0, item.total_installments - item.paid_installments)} Remaining)
                       </span>
                       {item.end_date && <span>Ends {item.end_date}</span>}
                     </div>
@@ -884,6 +849,37 @@ export default function RecurringCommitmentsPage() {
                       Heads up: Crossing 30% utilization can temporarily dip your CIBIL score.
                     </p>
                   )}
+                </div>
+              )}
+
+              {stats.activeEmis.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <h3 className="text-[13px] font-semibold text-deep-slate">
+                    Active EMIs Blocked on Card (₹{stats.emiBlocked.toLocaleString("en-IN")})
+                  </h3>
+                  {stats.activeEmis.map((emi) => {
+                    const rem =
+                      emi.total_installments != null
+                        ? Math.max(0, emi.total_installments - emi.paid_installments)
+                        : 1;
+                    return (
+                      <div
+                        key={emi.id}
+                        className="p-3 rounded-xl bg-amber-tint/40 border border-slate-border flex items-center justify-between text-[13px]"
+                      >
+                        <div>
+                          <p className="font-medium text-deep-slate">{emi.name}</p>
+                          <p className="text-[11px] text-slate-muted">
+                            {emi.paid_installments}/{emi.total_installments ?? "?"} Paid ({rem} Remaining × ₹
+                            {Number(emi.amount).toLocaleString("en-IN")})
+                          </p>
+                        </div>
+                        <span className="font-semibold text-deep-slate tabular-nums">
+                          ₹{(rem * Number(emi.amount)).toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 
