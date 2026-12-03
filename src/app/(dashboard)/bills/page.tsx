@@ -458,13 +458,21 @@ export default function RecurringCommitmentsPage() {
     return { txnsInCycle, totalUsed, limit, remaining, utilPct };
   }
 
+  function getPayableAmount(item: Obligation): number {
+    return item.type === "credit_card" ? getCardStats(item).totalUsed : Number(item.amount);
+  }
+
   const activeItems = items.filter((i) => i.status === "active");
-  const overdueItems = activeItems.filter((i) => i.next_due_date < todayIso);
+  const overdueItems = activeItems.filter(
+    (i) => i.next_due_date < todayIso && getPayableAmount(i) > 0
+  );
   const currentMonthPrefix = todayIso.slice(0, 7);
-  const upcomingThisMonth = activeItems.filter((i) => i.next_due_date.slice(0, 7) <= currentMonthPrefix);
-  const upcomingTotal = upcomingThisMonth.reduce((s, i) => s + Number(i.amount), 0);
+  const upcomingThisMonth = activeItems.filter(
+    (i) => i.next_due_date.slice(0, 7) <= currentMonthPrefix && getPayableAmount(i) > 0
+  );
+  const upcomingTotal = upcomingThisMonth.reduce((s, i) => s + getPayableAmount(i), 0);
   const monthlyCommitted = Math.round(
-    activeItems.reduce((s, i) => s + monthlyEquivalent(Number(i.amount), i.cycle), 0)
+    activeItems.reduce((s, i) => s + monthlyEquivalent(getPayableAmount(i), i.cycle), 0)
   );
 
   const filtered = items.filter((i) => {
@@ -553,7 +561,8 @@ export default function RecurringCommitmentsPage() {
             const isCard = item.type === "credit_card";
             const isEmi = item.type === "emi";
             const isUpi = item.type === "upi_mandate";
-            const isOverdue = item.status === "active" && item.next_due_date < todayIso;
+            const payableAmount = getPayableAmount(item);
+            const isOverdue = item.status === "active" && item.next_due_date < todayIso && payableAmount > 0;
             const stats = isCard ? getCardStats(item) : null;
             const emiPct =
               isEmi && item.total_installments
@@ -713,7 +722,7 @@ export default function RecurringCommitmentsPage() {
                     </button>
                   </div>
 
-                  {item.status === "active" && (
+                  {item.status === "active" && payableAmount > 0 ? (
                     <button
                       type="button"
                       onClick={() => openPayModal(item)}
@@ -721,7 +730,11 @@ export default function RecurringCommitmentsPage() {
                     >
                       Mark Paid
                     </button>
-                  )}
+                  ) : item.status === "active" ? (
+                    <span className="px-3 py-1 rounded-full bg-slate-track text-slate-muted text-[11px] font-medium">
+                      No bill due
+                    </span>
+                  ) : null}
                 </div>
               </article>
             );
