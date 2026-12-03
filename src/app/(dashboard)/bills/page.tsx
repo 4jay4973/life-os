@@ -64,9 +64,11 @@ export default function BillsPage() {
     const day = Math.min(31, Math.max(1, Number.parseInt(dueDay, 10) || 1));
 
     const now = new Date();
-    const candidate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), Math.min(day, 28)));
-    if (candidate < now) candidate.setUTCMonth(candidate.getUTCMonth() + 1);
-    const nextDueDate = candidate.toISOString().slice(0, 10);
+    const year = now.getUTCFullYear();
+    const month = now.getUTCMonth();
+    const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    const clampedDay = Math.min(day, daysInMonth);
+    const nextDueDate = new Date(Date.UTC(year, month, clampedDay)).toISOString().slice(0, 10);
 
     const supabase = createClient();
     const {
@@ -109,14 +111,25 @@ export default function BillsPage() {
         data: { user },
       } = await supabase.auth.getUser();
       if (user) {
-        await supabase.from("transactions").insert({
-          user_id: user.id,
-          obligation_id: item.id,
-          amount: Number(item.amount),
-          category: item.type === "subscription" ? "Entertainment" : "Bills",
-          note: `${item.name} (Paid)`,
-          source: "web",
-        });
+        const monthStart = `${new Date().toISOString().slice(0, 7)}-01T00:00:00Z`;
+        const { data: existing } = await supabase
+          .from("transactions")
+          .select("id")
+          .eq("user_id", user.id)
+          .eq("obligation_id", item.id)
+          .gte("occurred_at", monthStart)
+          .limit(1);
+
+        if (!existing || existing.length === 0) {
+          await supabase.from("transactions").insert({
+            user_id: user.id,
+            obligation_id: item.id,
+            amount: Number(item.amount),
+            category: item.type === "subscription" ? "Entertainment" : "Bills",
+            note: `${item.name} (Paid)`,
+            source: "web",
+          });
+        }
       }
     }
 
@@ -163,7 +176,7 @@ export default function BillsPage() {
       </div>
 
       {/* Filter Tabs */}
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="flex flex-wrap gap-2">
         {(
           [
             ["all", "All"],
@@ -263,69 +276,87 @@ export default function BillsPage() {
               </button>
             </div>
             <form onSubmit={handleAdd} className="flex flex-col gap-3">
-              <select
-                value={type}
-                onChange={(e) => setType(e.target.value as "credit_card" | "bill" | "subscription")}
-                className="w-full min-h-12 px-4 rounded-xl border border-slate-border text-[14px] bg-crisp-white"
-              >
-                <option value="credit_card">Credit Card</option>
-                <option value="bill">Bill (Rent, WiFi, Electricity)</option>
-                <option value="subscription">Subscription (Netflix, Spotify)</option>
-              </select>
-              <input
-                type="text"
-                required
-                maxLength={80}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Name (e.g., HDFC Millennia or Netflix)"
-                className="w-full min-h-12 px-4 rounded-xl border border-slate-border text-[14px]"
-              />
-              {type === "credit_card" && (
+              <label className="flex flex-col gap-1">
+                <span className="text-[12px] font-medium text-slate-muted">Type</span>
+                <select
+                  value={type}
+                  onChange={(e) => setType(e.target.value as "credit_card" | "bill" | "subscription")}
+                  className="w-full min-h-11 px-4 rounded-xl border border-slate-border text-[14px] bg-crisp-white"
+                >
+                  <option value="credit_card">Credit Card</option>
+                  <option value="bill">Bill (Rent, WiFi, Electricity)</option>
+                  <option value="subscription">Subscription (Netflix, Spotify)</option>
+                </select>
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[12px] font-medium text-slate-muted">Name</span>
                 <input
                   type="text"
-                  maxLength={4}
-                  pattern="[0-9]{4}"
-                  value={last4}
-                  onChange={(e) => setLast4(e.target.value)}
-                  placeholder="Optional last 4 digits (e.g., 4821)"
-                  className="w-full min-h-12 px-4 rounded-xl border border-slate-border text-[14px]"
+                  required
+                  maxLength={80}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g., HDFC Millennia or Netflix"
+                  className="w-full min-h-11 px-4 rounded-xl border border-slate-border text-[14px]"
                 />
+              </label>
+              {type === "credit_card" && (
+                <label className="flex flex-col gap-1">
+                  <span className="text-[12px] font-medium text-slate-muted">Last 4 Digits (Optional)</span>
+                  <input
+                    type="text"
+                    maxLength={4}
+                    pattern="[0-9]{4}"
+                    value={last4}
+                    onChange={(e) => setLast4(e.target.value)}
+                    placeholder="e.g., 4821"
+                    className="w-full min-h-11 px-4 rounded-xl border border-slate-border text-[14px]"
+                  />
+                </label>
               )}
               <div className="grid grid-cols-2 gap-3">
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  required
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="Amount (₹)"
-                  className="w-full min-h-12 px-4 rounded-xl border border-slate-border text-[14px]"
-                />
-                <input
-                  type="number"
-                  min="1"
-                  max="31"
-                  required
-                  value={dueDay}
-                  onChange={(e) => setDueDay(e.target.value)}
-                  placeholder="Due day (1-31)"
-                  className="w-full min-h-12 px-4 rounded-xl border border-slate-border text-[14px]"
-                />
+                <label className="flex flex-col gap-1">
+                  <span className="text-[12px] font-medium text-slate-muted">Amount (₹)</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    required
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    placeholder="e.g., 1500"
+                    className="w-full min-h-11 px-4 rounded-xl border border-slate-border text-[14px]"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="text-[12px] font-medium text-slate-muted">Due Day (1–31)</span>
+                  <input
+                    type="number"
+                    min="1"
+                    max="31"
+                    required
+                    value={dueDay}
+                    onChange={(e) => setDueDay(e.target.value)}
+                    placeholder="e.g., 5"
+                    className="w-full min-h-11 px-4 rounded-xl border border-slate-border text-[14px]"
+                  />
+                </label>
               </div>
-              <select
-                value={cycle}
-                onChange={(e) => setCycle(e.target.value as "monthly" | "yearly" | "one_time")}
-                className="w-full min-h-12 px-4 rounded-xl border border-slate-border text-[14px] bg-crisp-white"
-              >
-                <option value="monthly">Monthly</option>
-                <option value="yearly">Yearly</option>
-                <option value="one_time">One Time</option>
-              </select>
+              <label className="flex flex-col gap-1">
+                <span className="text-[12px] font-medium text-slate-muted">Billing Cycle</span>
+                <select
+                  value={cycle}
+                  onChange={(e) => setCycle(e.target.value as "monthly" | "yearly" | "one_time")}
+                  className="w-full min-h-11 px-4 rounded-xl border border-slate-border text-[14px] bg-crisp-white"
+                >
+                  <option value="monthly">Monthly</option>
+                  <option value="yearly">Yearly</option>
+                  <option value="one_time">One Time</option>
+                </select>
+              </label>
               <button
                 type="submit"
-                className="w-full min-h-12 rounded-2xl bg-emerald-green text-on-emerald-green font-semibold text-[15px] hover:bg-emerald-deep hover:text-crisp-white transition-colors"
+                className="w-full min-h-12 mt-1 rounded-2xl bg-emerald-green text-on-emerald-green font-semibold text-[15px] hover:bg-emerald-deep hover:text-crisp-white transition-colors"
               >
                 Save
               </button>

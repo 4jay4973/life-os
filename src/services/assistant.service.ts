@@ -5,10 +5,9 @@ function computeNextDueDate(dueDay: number): string {
   const now = new Date();
   const year = now.getUTCFullYear();
   const month = now.getUTCMonth();
-  const candidate = new Date(Date.UTC(year, month, Math.min(dueDay, 28)));
-  if (candidate < now) {
-    candidate.setUTCMonth(candidate.getUTCMonth() + 1);
-  }
+  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const clampedDay = Math.min(Math.max(1, dueDay), daysInMonth);
+  const candidate = new Date(Date.UTC(year, month, clampedDay));
   return candidate.toISOString().slice(0, 10);
 }
 
