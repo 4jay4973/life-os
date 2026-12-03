@@ -1,5 +1,17 @@
 export type RecurrenceCycle = "weekly" | "monthly" | "quarterly" | "yearly" | "one_time";
 
+/**
+ * Returns today's date (YYYY-MM-DD) in the user's local timezone
+ * to avoid UTC off-by-one errors between 00:00 and 05:30 IST.
+ */
+export function getLocalTodayIso(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
 export function clampDate(year: number, monthIndex: number, day: number): string {
   const daysInMonth = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
   const clamped = Math.min(Math.max(1, day), daysInMonth);

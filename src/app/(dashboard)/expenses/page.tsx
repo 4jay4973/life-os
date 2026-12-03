@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import { Plus, Search, Trash2, Pencil, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { CATEGORIES } from "@/lib/validation";
+import { getLocalTodayIso } from "@/lib/recurrence";
 
 type Transaction = {
   id: string;
@@ -29,6 +30,7 @@ export default function ExpensesPage() {
   const [search, setSearch] = useState("");
   const [showAdd, setShowAdd] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("Food");
@@ -43,7 +45,7 @@ export default function ExpensesPage() {
       } = await supabase.auth.getUser();
       if (!user) return;
 
-      const monthStart = `${new Date().toISOString().slice(0, 7)}-01T00:00:00Z`;
+      const monthStart = `${getLocalTodayIso().slice(0, 7)}-01T00:00:00Z`;
       const [{ data: profile }, { data: txns }, { data: cardRows }] = await Promise.all([
         supabase.from("profiles").select("monthly_budget").eq("id", user.id).single(),
         supabase
@@ -98,37 +100,43 @@ export default function ExpensesPage() {
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
+    if (saving) return;
     const num = Number.parseFloat(amount);
     if (!Number.isFinite(num) || num <= 0) return;
 
-    const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return;
+    setSaving(true);
+    try {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
 
-    const payload = {
-      obligation_id: obligationId || null,
-      amount: num,
-      category,
-      note: note.trim() || category,
-    };
+      const payload = {
+        obligation_id: obligationId || null,
+        amount: num,
+        category,
+        note: note.trim() || category,
+      };
 
-    const { error } = editingId
-      ? await supabase.from("transactions").update(payload).eq("id", editingId)
-      : await supabase.from("transactions").insert({
-          ...payload,
-          user_id: user.id,
-          source: "web",
-        });
+      const { error } = editingId
+        ? await supabase.from("transactions").update(payload).eq("id", editingId)
+        : await supabase.from("transactions").insert({
+            ...payload,
+            user_id: user.id,
+            source: "web",
+          });
 
-    if (!error) {
-      setEditingId(null);
-      setAmount("");
-      setNote("");
-      setObligationId("");
-      setShowAdd(false);
-      loadData();
+      if (!error) {
+        setEditingId(null);
+        setAmount("");
+        setNote("");
+        setObligationId("");
+        setShowAdd(false);
+        loadData();
+      }
+    } finally {
+      setSaving(false);
     }
   }
 

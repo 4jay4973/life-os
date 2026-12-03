@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "rm -rf .tmp-test && npx tsc --outDir .tmp-test --module commonjs --moduleResolution node --target es2022 --esModuleInterop --skipLibCheck src/lib/recurrence.ts src/lib/payments.ts tests/recurrence.test.ts tests/payments.test.ts && node --test .tmp-test/tests/*.test.js && rm -rf .tmp-test"
   },
   "dependencies": {
     "@google/genai": "^2.32.0",

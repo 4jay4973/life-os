@@ -19,15 +19,15 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
-  advanceDueDate,
   computeEmiEndDate,
   computeInitialDueDate,
   computeInstallmentCount,
   estimateElapsedInstallments,
+  getLocalTodayIso,
   monthlyEquivalent,
-  shouldRolloverToNextCycle,
   type RecurrenceCycle,
 } from "@/lib/recurrence";
+import { recordObligationPayment, rolloverDueObligations } from "@/lib/payments";
 
 type CommitmentType = "credit_card" | "bill" | "subscription" | "emi" | "upi_mandate" | "other";
 type CommitmentStatus = "active" | "paused" | "completed" | "cancelled";
@@ -114,6 +114,7 @@ export default function RecurringCommitmentsPage() {
   const [payingItem, setPayingItem] = useState<Obligation | null>(null);
   const [actualPaidAmount, setActualPaidAmount] = useState("");
   const [paidDate, setPaidDate] = useState("");
+  const [saving, setSaving] = useState(false);
 
   // Form state
   const [type, setType] = useState<CommitmentType>("bill");
@@ -142,7 +143,7 @@ export default function RecurringCommitmentsPage() {
   const [minAmountDue, setMinAmountDue] = useState("");
 
   const loadData = useCallback(async () => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getLocalTodayIso();
     setTodayIso(today);
     try {
       const supabase = createClient();
@@ -174,47 +175,7 @@ export default function RecurringCommitmentsPage() {
       ]);
 
       let loadedItems = (obligations ?? []) as Obligation[];
-      let rolledOver = false;
-
-      // Auto-rollover paid items ONLY when the new billing period/month begins
-      for (const item of loadedItems) {
-        if (item.status === "active" && item.is_paid_current) {
-          const nextDue = advanceDueDate(item.next_due_date, item.cycle, item.due_day);
-          if (shouldRolloverToNextCycle(nextDue, item.cycle, today)) {
-            const pastEnd = Boolean(item.end_date && nextDue && nextDue > item.end_date);
-            const emiDone =
-              item.type === "emi" &&
-              item.total_installments != null &&
-              item.paid_installments >= item.total_installments;
-
-            if (!nextDue || pastEnd || emiDone) {
-              await supabase.from("obligations").update({ status: "completed" }).eq("id", item.id);
-            } else {
-              await supabase
-                .from("obligations")
-                .update({
-                  next_due_date: nextDue,
-                  is_paid_current: false,
-                  ...(item.type === "credit_card" ? { amount: 0 } : {}),
-                })
-                .eq("id", item.id);
-
-              await supabase.from("obligation_occurrences").upsert(
-                {
-                  user_id: user.id,
-                  obligation_id: item.id,
-                  due_date: nextDue,
-                  expected_amount: item.type === "credit_card" ? 0 : Number(item.amount),
-                  status: "upcoming",
-                  installment_number: item.type === "emi" ? item.paid_installments + 1 : null,
-                },
-                { onConflict: "obligation_id,due_date" }
-              );
-            }
-            rolledOver = true;
-          }
-        }
-      }
+      const rolledOver = await rolloverDueObligations(supabase, user.id, loadedItems, today);
 
       if (rolledOver) {
         const [{ data: refreshed }, { data: refreshedOccs }] = await Promise.all([
@@ -304,6 +265,9 @@ export default function RecurringCommitmentsPage() {
 
   async function handleSaveCommitment(e: React.FormEvent) {
     e.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    try {
     const numAmount = Number.parseFloat(amount) || 0;
     const day = Math.min(31, Math.max(1, Number.parseInt(dueDay, 10) || 1));
     const effectiveStart = startDate || todayIso;
@@ -387,6 +351,9 @@ export default function RecurringCommitmentsPage() {
       setShowAdd(false);
       loadData();
     }
+    } finally {
+      setSaving(false);
+    }
   }
 
   function openPayModal(item: Obligation) {
@@ -397,74 +364,32 @@ export default function RecurringCommitmentsPage() {
 
   async function handleConfirmPayment(e: React.FormEvent) {
     e.preventDefault();
-    if (!payingItem) return;
+    if (!payingItem || saving) return;
 
-    const actual = Number.parseFloat(actualPaidAmount) || 0;
-    const payDate = paidDate || todayIso;
-    const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return;
+    setSaving(true);
+    try {
+      const actual = Number.parseFloat(actualPaidAmount) || 0;
+      const payDate = paidDate || todayIso;
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
 
-    // 1. Log transaction for non-credit-cards (credit card swipes are already logged)
-    let txnId: string | null = null;
-    if (payingItem.type !== "credit_card" && actual > 0) {
-      const { data: txn } = await supabase
-        .from("transactions")
-        .insert({
-          user_id: user.id,
-          obligation_id: payingItem.id,
-          amount: actual,
-          category: payingItem.type === "subscription" ? "Entertainment" : payingItem.category || "Bills",
-          note: `${payingItem.name} (Paid)`,
-          source: "web",
-        })
-        .select("id")
-        .single();
-      txnId = txn?.id ?? null;
+      await recordObligationPayment({
+        supabase,
+        userId: user.id,
+        item: payingItem,
+        actualAmount: actual,
+        paidDate: payDate,
+      });
+
+      setPayingItem(null);
+      setSelectedCard(null);
+      loadData();
+    } finally {
+      setSaving(false);
     }
-
-    // 2. Record this cycle's occurrence as paid
-    const currentInstallment =
-      payingItem.type === "emi" ? payingItem.paid_installments + 1 : null;
-
-    await supabase.from("obligation_occurrences").upsert(
-      {
-        user_id: user.id,
-        obligation_id: payingItem.id,
-        due_date: payingItem.next_due_date,
-        expected_amount: Number(payingItem.amount),
-        actual_amount: actual,
-        status: "paid",
-        paid_at: payDate,
-        installment_number: currentInstallment,
-        transaction_id: txnId,
-      },
-      { onConflict: "obligation_id,due_date" }
-    );
-
-    // 3. Mark current period as Paid WITHOUT advancing next_due_date until the next month begins
-    const newPaidInstallments =
-      payingItem.type === "emi" ? payingItem.paid_installments + 1 : payingItem.paid_installments;
-    const emiFinished =
-      payingItem.type === "emi" &&
-      payingItem.total_installments != null &&
-      newPaidInstallments >= payingItem.total_installments;
-    const isOneTime = payingItem.cycle === "one_time";
-
-    await supabase
-      .from("obligations")
-      .update({
-        paid_installments: newPaidInstallments,
-        is_paid_current: true,
-        status: emiFinished || isOneTime ? "completed" : "active",
-      })
-      .eq("id", payingItem.id);
-
-    setPayingItem(null);
-    setSelectedCard(null);
-    loadData();
   }
 
   async function toggleStatus(item: Obligation) {
@@ -850,9 +775,10 @@ export default function RecurringCommitmentsPage() {
               </p>
               <button
                 type="submit"
-                className="w-full min-h-12 rounded-2xl bg-emerald-green text-on-emerald-green font-semibold text-[15px] hover:bg-emerald-deep hover:text-crisp-white"
+                disabled={saving}
+                className="w-full min-h-12 rounded-2xl bg-emerald-green text-on-emerald-green font-semibold text-[15px] hover:bg-emerald-deep hover:text-crisp-white disabled:opacity-60"
               >
-                Confirm Paid
+                {saving ? "Saving..." : "Confirm Paid"}
               </button>
             </form>
           </div>
@@ -1312,9 +1238,10 @@ export default function RecurringCommitmentsPage() {
 
               <button
                 type="submit"
-                className="w-full min-h-12 mt-1 rounded-2xl bg-emerald-green text-on-emerald-green font-semibold text-[15px] hover:bg-emerald-deep hover:text-crisp-white transition-colors"
+                disabled={saving}
+                className="w-full min-h-12 mt-1 rounded-2xl bg-emerald-green text-on-emerald-green font-semibold text-[15px] hover:bg-emerald-deep hover:text-crisp-white transition-colors disabled:opacity-60"
               >
-                {editingId ? "Update Commitment" : "Save Commitment"}
+                {saving ? "Saving..." : editingId ? "Update Commitment" : "Save Commitment"}
               </button>
             </form>
           </div>

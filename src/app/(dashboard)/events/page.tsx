@@ -22,6 +22,7 @@ export default function EventsPage() {
   const [title, setTitle] = useState("");
   const [eventDate, setEventDate] = useState("");
   const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const loadEvents = useCallback(async () => {
     try {
@@ -55,29 +56,34 @@ export default function EventsPage() {
 
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
-    if (!title.trim() || !eventDate) return;
+    if (!title.trim() || !eventDate || saving) return;
 
-    const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return;
+    setSaving(true);
+    try {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
 
-    const { error } = await supabase.from("events").insert({
-      user_id: user.id,
-      type,
-      title: title.trim(),
-      event_date: eventDate,
-      repeat_yearly: type === "birthday",
-      notes: notes.trim(),
-    });
+      const { error } = await supabase.from("events").insert({
+        user_id: user.id,
+        type,
+        title: title.trim(),
+        event_date: eventDate,
+        repeat_yearly: type === "birthday",
+        notes: notes.trim(),
+      });
 
-    if (!error) {
-      setTitle("");
-      setEventDate("");
-      setNotes("");
-      setShowAdd(false);
-      loadEvents();
+      if (!error) {
+        setTitle("");
+        setEventDate("");
+        setNotes("");
+        setShowAdd(false);
+        loadEvents();
+      }
+    } finally {
+      setSaving(false);
     }
   }
 

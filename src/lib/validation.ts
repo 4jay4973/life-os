@@ -1,6 +1,15 @@
 import { z } from "zod";
 
-export const CATEGORIES = ["Food", "Travel", "Bills", "Shopping", "Health", "Entertainment", "Other"] as const;
+export const CATEGORIES = [
+  "Food",
+  "Travel",
+  "Bills",
+  "Loan/EMI",
+  "Shopping",
+  "Health",
+  "Entertainment",
+  "Other",
+] as const;
 
 export const transactionCreateSchema = z.object({
   amount: z.number().positive().max(10_000_000),
@@ -11,7 +20,7 @@ export const transactionCreateSchema = z.object({
 });
 
 export const obligationCreateSchema = z.object({
-  type: z.enum(["credit_card", "bill", "subscription"]),
+  type: z.enum(["credit_card", "bill", "subscription", "emi", "upi_mandate", "other"]),
   name: z.string().trim().min(1).max(80),
   last4: z
     .string()
@@ -19,7 +28,7 @@ export const obligationCreateSchema = z.object({
     .nullable()
     .optional(),
   amount: z.number().min(0).max(10_000_000),
-  cycle: z.enum(["monthly", "yearly", "one_time"]).default("monthly"),
+  cycle: z.enum(["weekly", "monthly", "quarterly", "yearly", "one_time"]).default("monthly"),
   due_day: z.number().int().min(1).max(31),
   next_due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 });

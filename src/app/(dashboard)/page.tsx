@@ -4,14 +4,13 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { Settings, Sparkles, Wallet, CreditCard, Cake, CheckCircle2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { getLocalTodayIso, type RecurrenceCycle } from "@/lib/recurrence";
+import { recordObligationPayment, type PayableObligation } from "@/lib/payments";
 
-type Obligation = {
-  id: string;
-  name: string;
+type Obligation = PayableObligation & {
   last4: string | null;
-  amount: number;
-  next_due_date: string;
-  type: string;
+  type: "credit_card" | "bill" | "subscription" | "emi" | "upi_mandate" | "other";
+  cycle: RecurrenceCycle;
 };
 
 type EventItem = {
@@ -33,6 +32,7 @@ export default function HomeBriefingPage() {
   const [spentMonth, setSpentMonth] = useState(0);
   const [upcomingBills, setUpcomingBills] = useState<Obligation[]>([]);
   const [upcomingEvents, setUpcomingEvents] = useState<EventItem[]>([]);
+  const [payingId, setPayingId] = useState<string | null>(null);
 
   const loadBriefing = useCallback(async () => {
     setTodayFormatted(
@@ -49,17 +49,17 @@ export default function HomeBriefingPage() {
       } = await supabase.auth.getUser();
       if (!user) return;
 
-      const todayIso = new Date().toISOString().slice(0, 10);
+      const todayIso = getLocalTodayIso();
       const monthStart = `${todayIso.slice(0, 7)}-01T00:00:00Z`;
-      const threeDaysLater = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
-      const sevenDaysLater = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
+      const threeDaysLater = getLocalTodayIso(new Date(Date.now() + 3 * 86_400_000));
+      const sevenDaysLater = getLocalTodayIso(new Date(Date.now() + 7 * 86_400_000));
 
       const [{ data: profile }, { data: txns }, { data: bills }, { data: events }] = await Promise.all([
         supabase.from("profiles").select("display_name, monthly_budget").eq("id", user.id).single(),
         supabase.from("transactions").select("amount").eq("user_id", user.id).gte("occurred_at", monthStart),
         supabase
           .from("obligations")
-          .select("id, name, last4, amount, next_due_date, type")
+          .select("id, name, category, last4, amount, cycle, due_day, end_date, next_due_date, type, status, total_installments, paid_installments, is_paid_current")
           .eq("user_id", user.id)
           .eq("status", "active")
           .eq("is_paid_current", false)
@@ -121,31 +121,32 @@ export default function HomeBriefingPage() {
   }
 
   async function handleMarkPaid(id: string) {
-    try {
-      const bill = upcomingBills.find((b) => b.id === id);
-      const supabase = createClient();
-      await supabase.from("obligations").update({ is_paid_current: true }).eq("id", id);
+    if (payingId) return;
+    const bill = upcomingBills.find((b) => b.id === id);
+    if (!bill) return;
 
-      if (bill && Number(bill.amount) > 0) {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-        if (user) {
-          await supabase.from("transactions").insert({
-            user_id: user.id,
-            obligation_id: bill.id,
-            amount: Number(bill.amount),
-            category: bill.type === "subscription" ? "Entertainment" : "Bills",
-            note: `${bill.name} (Paid)`,
-            source: "web",
-          });
-        }
-      }
+    setPayingId(id);
+    try {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+
+      await recordObligationPayment({
+        supabase,
+        userId: user.id,
+        item: bill,
+        actualAmount: Number(bill.amount),
+        paidDate: getLocalTodayIso(),
+      });
 
       setUpcomingBills((prev) => prev.filter((b) => b.id !== id));
       loadBriefing();
     } catch {
       // ignore
+    } finally {
+      setPayingId(null);
     }
   }
 
