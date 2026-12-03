@@ -8,6 +8,7 @@ import {
   Trash2,
   X,
   ChevronRight,
+  ChevronDown,
   Pencil,
   Pause,
   Play,
@@ -21,6 +22,7 @@ import {
   advanceDueDate,
   computeEmiEndDate,
   computeInitialDueDate,
+  computeInstallmentCount,
   monthlyEquivalent,
   type RecurrenceCycle,
 } from "@/lib/recurrence";
@@ -918,18 +920,21 @@ export default function RecurringCommitmentsPage() {
             <form onSubmit={handleSaveCommitment} className="flex flex-col gap-3">
               <label className="flex flex-col gap-1">
                 <span className="text-[12px] font-medium text-slate-muted">Commitment Type</span>
-                <select
-                  value={type}
-                  onChange={(e) => setType(e.target.value as CommitmentType)}
-                  className="w-full min-h-11 px-4 rounded-xl border border-slate-border text-[14px] bg-crisp-white"
-                >
-                  <option value="emi">EMI (Home, Car, Phone Loan)</option>
-                  <option value="bill">Monthly Bill (WiFi, Electricity, Milk, Rent)</option>
-                  <option value="subscription">Subscription (Netflix, Spotify)</option>
-                  <option value="credit_card">Credit Card</option>
-                  <option value="upi_mandate">UPI Mandate / Auto-Debit</option>
-                  <option value="other">Other Recurring Expense</option>
-                </select>
+                <div className="relative">
+                  <select
+                    value={type}
+                    onChange={(e) => setType(e.target.value as CommitmentType)}
+                    className="w-full min-h-11 pl-4 pr-9 rounded-xl border border-slate-border text-[14px] bg-crisp-white appearance-none"
+                  >
+                    <option value="emi">EMI (Home, Car, Phone Loan)</option>
+                    <option value="bill">Monthly Bill (WiFi, Electricity, Milk, Rent)</option>
+                    <option value="subscription">Subscription (Netflix, Spotify)</option>
+                    <option value="credit_card">Credit Card</option>
+                    <option value="upi_mandate">UPI Mandate / Auto-Debit</option>
+                    <option value="other">Other Recurring Expense</option>
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-slate-muted pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                </div>
               </label>
 
               <label className="flex flex-col gap-1">
@@ -948,31 +953,37 @@ export default function RecurringCommitmentsPage() {
               <div className="grid grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1">
                   <span className="text-[12px] font-medium text-slate-muted">Category</span>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="w-full min-h-11 px-3 rounded-xl border border-slate-border text-[14px] bg-crisp-white"
-                  >
-                    {COMMITMENT_CATEGORIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="relative">
+                    <select
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value)}
+                      className="w-full min-h-11 pl-3 pr-9 rounded-xl border border-slate-border text-[14px] bg-crisp-white appearance-none"
+                    >
+                      {COMMITMENT_CATEGORIES.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-slate-muted pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                  </div>
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="text-[12px] font-medium text-slate-muted">Frequency</span>
-                  <select
-                    value={cycle}
-                    onChange={(e) => setCycle(e.target.value as RecurrenceCycle)}
-                    className="w-full min-h-11 px-3 rounded-xl border border-slate-border text-[14px] bg-crisp-white"
-                  >
-                    <option value="weekly">Weekly</option>
-                    <option value="monthly">Monthly</option>
-                    <option value="quarterly">Quarterly</option>
-                    <option value="yearly">Annually</option>
-                    <option value="one_time">One Time</option>
-                  </select>
+                  <div className="relative">
+                    <select
+                      value={cycle}
+                      onChange={(e) => setCycle(e.target.value as RecurrenceCycle)}
+                      className="w-full min-h-11 pl-3 pr-9 rounded-xl border border-slate-border text-[14px] bg-crisp-white appearance-none"
+                    >
+                      <option value="weekly">Weekly</option>
+                      <option value="monthly">Monthly</option>
+                      <option value="quarterly">Quarterly</option>
+                      <option value="yearly">Annually</option>
+                      <option value="one_time">One Time</option>
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-slate-muted pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                  </div>
                 </label>
               </div>
 
@@ -1025,23 +1036,37 @@ export default function RecurringCommitmentsPage() {
                   <input
                     type="date"
                     value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
+                    onChange={(e) => {
+                      const nextStart = e.target.value;
+                      setStartDate(nextStart);
+                      if (type === "emi" && nextStart) {
+                        if (totalInstallments) {
+                          const count = Math.max(1, Number.parseInt(totalInstallments, 10) || 1);
+                          setEndDate(computeEmiEndDate(nextStart, count));
+                        } else if (endDate) {
+                          setTotalInstallments(String(computeInstallmentCount(nextStart, endDate)));
+                        }
+                      }
+                    }}
                     className="w-full min-h-11 px-3 rounded-xl border border-slate-border text-[13px]"
                   />
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="text-[12px] font-medium text-slate-muted">Payment Method</span>
-                  <select
-                    value={paymentMethod}
-                    onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                    className="w-full min-h-11 px-3 rounded-xl border border-slate-border text-[13px] bg-crisp-white"
-                  >
-                    <option value="upi">UPI</option>
-                    <option value="auto_debit">Auto-Debit / Mandate</option>
-                    <option value="bank_transfer">Bank Transfer</option>
-                    <option value="credit_card">Credit Card</option>
-                    <option value="cash">Cash</option>
-                  </select>
+                  <div className="relative">
+                    <select
+                      value={paymentMethod}
+                      onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+                      className="w-full min-h-11 pl-3 pr-9 rounded-xl border border-slate-border text-[13px] bg-crisp-white appearance-none"
+                    >
+                      <option value="upi">UPI</option>
+                      <option value="auto_debit">Auto-Debit / Mandate</option>
+                      <option value="bank_transfer">Bank Transfer</option>
+                      <option value="credit_card">Credit Card</option>
+                      <option value="cash">Cash</option>
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-slate-muted pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                  </div>
                 </label>
               </div>
 
@@ -1082,23 +1107,45 @@ export default function RecurringCommitmentsPage() {
                         min="1"
                         required
                         value={totalInstallments}
-                        onChange={(e) => setTotalInstallments(e.target.value)}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setTotalInstallments(val);
+                          const count = Number.parseInt(val, 10);
+                          if (count > 0) {
+                            setEndDate(computeEmiEndDate(startDate || todayIso, count));
+                          }
+                        }}
                         placeholder="e.g., 36"
                         className="w-full min-h-10 px-3 rounded-xl border border-slate-border text-[13px] bg-crisp-white"
                       />
                     </label>
                     <label className="flex flex-col gap-1">
-                      <span className="text-[11px] font-medium text-slate-muted">Already Paid</span>
+                      <span className="text-[11px] font-medium text-slate-muted">Till Date (End Date)</span>
                       <input
-                        type="number"
-                        min="0"
-                        value={paidInstallments}
-                        onChange={(e) => setPaidInstallments(e.target.value)}
-                        placeholder="e.g., 0"
+                        type="date"
+                        value={endDate}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setEndDate(val);
+                          if (val) {
+                            setTotalInstallments(String(computeInstallmentCount(startDate || todayIso, val)));
+                          }
+                        }}
                         className="w-full min-h-10 px-3 rounded-xl border border-slate-border text-[13px] bg-crisp-white"
                       />
                     </label>
                   </div>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[11px] font-medium text-slate-muted">Already Paid Installments</span>
+                    <input
+                      type="number"
+                      min="0"
+                      value={paidInstallments}
+                      onChange={(e) => setPaidInstallments(e.target.value)}
+                      placeholder="e.g., 0"
+                      className="w-full min-h-10 px-3 rounded-xl border border-slate-border text-[13px] bg-crisp-white"
+                    />
+                  </label>
                 </div>
               )}
 

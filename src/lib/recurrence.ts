@@ -35,6 +35,16 @@ export function computeEmiEndDate(startDateIso: string, totalInstallments: numbe
   return clampDate(targetYear, normalizedMonth, d.getUTCDate());
 }
 
+export function computeInstallmentCount(startDateIso: string, endDateIso: string): number {
+  const start = new Date(`${startDateIso}T00:00:00Z`);
+  const end = new Date(`${endDateIso}T00:00:00Z`);
+  const months =
+    (end.getUTCFullYear() - start.getUTCFullYear()) * 12 +
+    (end.getUTCMonth() - start.getUTCMonth()) +
+    1;
+  return Math.max(1, months);
+}
+
 export function monthlyEquivalent(amount: number, cycle: RecurrenceCycle): number {
   switch (cycle) {
     case "weekly":
