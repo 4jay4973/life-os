@@ -25,6 +25,7 @@ import {
   computeInstallmentCount,
   estimateElapsedInstallments,
   monthlyEquivalent,
+  shouldRolloverToNextCycle,
   type RecurrenceCycle,
 } from "@/lib/recurrence";
 
@@ -172,8 +173,69 @@ export default function RecurringCommitmentsPage() {
           .order("occurred_at", { ascending: false }),
       ]);
 
-      setItems((obligations ?? []) as Obligation[]);
-      setOccurrences((occRows ?? []) as Occurrence[]);
+      let loadedItems = (obligations ?? []) as Obligation[];
+      let rolledOver = false;
+
+      // Auto-rollover paid items ONLY when the new billing period/month begins
+      for (const item of loadedItems) {
+        if (item.status === "active" && item.is_paid_current) {
+          const nextDue = advanceDueDate(item.next_due_date, item.cycle, item.due_day);
+          if (shouldRolloverToNextCycle(nextDue, item.cycle, today)) {
+            const pastEnd = Boolean(item.end_date && nextDue && nextDue > item.end_date);
+            const emiDone =
+              item.type === "emi" &&
+              item.total_installments != null &&
+              item.paid_installments >= item.total_installments;
+
+            if (!nextDue || pastEnd || emiDone) {
+              await supabase.from("obligations").update({ status: "completed" }).eq("id", item.id);
+            } else {
+              await supabase
+                .from("obligations")
+                .update({
+                  next_due_date: nextDue,
+                  is_paid_current: false,
+                  ...(item.type === "credit_card" ? { amount: 0 } : {}),
+                })
+                .eq("id", item.id);
+
+              await supabase.from("obligation_occurrences").upsert(
+                {
+                  user_id: user.id,
+                  obligation_id: item.id,
+                  due_date: nextDue,
+                  expected_amount: item.type === "credit_card" ? 0 : Number(item.amount),
+                  status: "upcoming",
+                  installment_number: item.type === "emi" ? item.paid_installments + 1 : null,
+                },
+                { onConflict: "obligation_id,due_date" }
+              );
+            }
+            rolledOver = true;
+          }
+        }
+      }
+
+      if (rolledOver) {
+        const [{ data: refreshed }, { data: refreshedOccs }] = await Promise.all([
+          supabase
+            .from("obligations")
+            .select("*")
+            .eq("user_id", user.id)
+            .order("next_due_date", { ascending: true }),
+          supabase
+            .from("obligation_occurrences")
+            .select("*")
+            .eq("user_id", user.id)
+            .order("due_date", { ascending: false }),
+        ]);
+        loadedItems = (refreshed ?? []) as Obligation[];
+        setOccurrences((refreshedOccs ?? []) as Occurrence[]);
+      } else {
+        setOccurrences((occRows ?? []) as Occurrence[]);
+      }
+
+      setItems(loadedItems);
       setCardTxns((txns ?? []) as CardTxn[]);
     } catch {
       // Unconfigured fallback
@@ -382,49 +444,23 @@ export default function RecurringCommitmentsPage() {
       { onConflict: "obligation_id,due_date" }
     );
 
-    // 3. Advance schedule to next cycle OR complete EMI/one_time
+    // 3. Mark current period as Paid WITHOUT advancing next_due_date until the next month begins
     const newPaidInstallments =
       payingItem.type === "emi" ? payingItem.paid_installments + 1 : payingItem.paid_installments;
     const emiFinished =
       payingItem.type === "emi" &&
       payingItem.total_installments != null &&
       newPaidInstallments >= payingItem.total_installments;
+    const isOneTime = payingItem.cycle === "one_time";
 
-    const nextDue = advanceDueDate(payingItem.next_due_date, payingItem.cycle, payingItem.due_day);
-    const pastEnd = Boolean(payingItem.end_date && nextDue && nextDue > payingItem.end_date);
-
-    if (emiFinished || !nextDue || pastEnd) {
-      await supabase
-        .from("obligations")
-        .update({
-          paid_installments: newPaidInstallments,
-          status: "completed",
-          is_paid_current: true,
-        })
-        .eq("id", payingItem.id);
-    } else {
-      await supabase
-        .from("obligations")
-        .update({
-          paid_installments: newPaidInstallments,
-          next_due_date: nextDue,
-          is_paid_current: false,
-        })
-        .eq("id", payingItem.id);
-
-      // Auto-generate next month's independent upcoming occurrence
-      await supabase.from("obligation_occurrences").upsert(
-        {
-          user_id: user.id,
-          obligation_id: payingItem.id,
-          due_date: nextDue,
-          expected_amount: Number(payingItem.amount),
-          status: "upcoming",
-          installment_number: payingItem.type === "emi" ? newPaidInstallments + 1 : null,
-        },
-        { onConflict: "obligation_id,due_date" }
-      );
-    }
+    await supabase
+      .from("obligations")
+      .update({
+        paid_installments: newPaidInstallments,
+        is_paid_current: true,
+        status: emiFinished || isOneTime ? "completed" : "active",
+      })
+      .eq("id", payingItem.id);
 
     setPayingItem(null);
     setSelectedCard(null);
@@ -464,22 +500,35 @@ export default function RecurringCommitmentsPage() {
 
   const activeItems = items.filter((i) => i.status === "active");
   const overdueItems = activeItems.filter(
-    (i) => i.next_due_date < todayIso && getPayableAmount(i) > 0
+    (i) => !i.is_paid_current && i.next_due_date < todayIso && getPayableAmount(i) > 0
   );
   const currentMonthPrefix = todayIso.slice(0, 7);
   const upcomingThisMonth = activeItems.filter(
-    (i) => i.next_due_date.slice(0, 7) <= currentMonthPrefix && getPayableAmount(i) > 0
+    (i) => !i.is_paid_current && i.next_due_date.slice(0, 7) <= currentMonthPrefix && getPayableAmount(i) > 0
   );
   const upcomingTotal = upcomingThisMonth.reduce((s, i) => s + getPayableAmount(i), 0);
   const monthlyCommitted = Math.round(
     activeItems.reduce((s, i) => s + monthlyEquivalent(getPayableAmount(i), i.cycle), 0)
   );
 
-  const filtered = items.filter((i) => {
-    if (filter === "all") return true;
-    if (filter === "bills") return i.type === "bill" || i.type === "subscription" || i.type === "other";
-    return i.type === filter;
-  });
+  const filtered = items
+    .filter((i) => {
+      if (filter === "all") return true;
+      if (filter === "bills") return i.type === "bill" || i.type === "subscription" || i.type === "other";
+      return i.type === filter;
+    })
+    .sort((a, b) => {
+      // Unpaid active items first, Paid items at bottom, Completed/Paused after
+      const rank = (x: Obligation) =>
+        x.status === "active" && !x.is_paid_current
+          ? 0
+          : x.status === "active" && x.is_paid_current
+            ? 1
+            : 2;
+      const diff = rank(a) - rank(b);
+      if (diff !== 0) return diff;
+      return a.next_due_date.localeCompare(b.next_due_date);
+    });
 
   return (
     <>
@@ -561,8 +610,9 @@ export default function RecurringCommitmentsPage() {
             const isCard = item.type === "credit_card";
             const isEmi = item.type === "emi";
             const isUpi = item.type === "upi_mandate";
+            const isPaid = item.is_paid_current || item.status === "completed";
             const payableAmount = getPayableAmount(item);
-            const isOverdue = item.status === "active" && item.next_due_date < todayIso && payableAmount > 0;
+            const isOverdue = !isPaid && item.status === "active" && item.next_due_date < todayIso && payableAmount > 0;
             const stats = isCard ? getCardStats(item) : null;
             const emiPct =
               isEmi && item.total_installments
@@ -572,8 +622,12 @@ export default function RecurringCommitmentsPage() {
             return (
               <article
                 key={item.id}
-                className={`p-4 rounded-2xl bg-crisp-white border flex flex-col gap-3 ${
-                  isOverdue ? "border-error/60" : "border-slate-border"
+                className={`p-4 rounded-2xl border flex flex-col gap-3 ${
+                  isPaid
+                    ? "bg-emerald-tint/30 border-emerald-green/40"
+                    : isOverdue
+                      ? "bg-crisp-white border-error/60"
+                      : "bg-crisp-white border-slate-border"
                 } ${item.status === "paused" ? "opacity-75" : ""}`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -583,14 +637,14 @@ export default function RecurringCommitmentsPage() {
                   >
                     <div
                       className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                        item.status === "completed"
+                        isPaid
                           ? "bg-emerald-tint text-emerald-deep"
                           : isOverdue
                             ? "bg-error-tint text-error"
                             : "bg-amber-tint text-amber-alert"
                       }`}
                     >
-                      {item.status === "completed" ? (
+                      {isPaid ? (
                         <CheckCircle2 className="w-5 h-5" />
                       ) : isEmi ? (
                         <Landmark className="w-5 h-5" />
@@ -722,7 +776,12 @@ export default function RecurringCommitmentsPage() {
                     </button>
                   </div>
 
-                  {item.status === "active" && payableAmount > 0 ? (
+                  {isPaid ? (
+                    <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-tint text-emerald-deep text-[12px] font-semibold">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      {item.status === "completed" ? "Completed" : "Paid"}
+                    </span>
+                  ) : item.status === "active" && payableAmount > 0 ? (
                     <button
                       type="button"
                       onClick={() => openPayModal(item)}

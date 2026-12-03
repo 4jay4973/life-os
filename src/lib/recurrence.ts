@@ -76,3 +76,19 @@ export function monthlyEquivalent(amount: number, cycle: RecurrenceCycle): numbe
       return 0;
   }
 }
+
+/**
+ * Returns true when a paid obligation has entered its next billing period
+ * (e.g., on Jan 1 for a monthly item paid in Dec).
+ */
+export function shouldRolloverToNextCycle(
+  nextDueDateIso: string | null,
+  cycle: RecurrenceCycle,
+  todayIso: string
+): boolean {
+  if (!nextDueDateIso || cycle === "one_time") return false;
+  if (cycle === "weekly") {
+    return todayIso >= nextDueDateIso;
+  }
+  return todayIso.slice(0, 7) >= nextDueDateIso.slice(0, 7);
+}
