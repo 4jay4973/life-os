@@ -22,9 +22,26 @@ export function advanceDueDate(currentDueIso: string, cycle: RecurrenceCycle, du
   return clampDate(targetYear, normalizedMonth, dueDay);
 }
 
-export function computeInitialDueDate(startDateIso: string, dueDay: number): string {
-  const d = new Date(`${startDateIso}T00:00:00Z`);
-  return clampDate(d.getUTCFullYear(), d.getUTCMonth(), dueDay);
+export function computeInitialDueDate(startDateIso: string, dueDay: number, todayIso?: string): string {
+  const start = new Date(`${startDateIso}T00:00:00Z`);
+  const today = todayIso ? new Date(`${todayIso}T00:00:00Z`) : new Date();
+
+  const startYM = start.getUTCFullYear() * 12 + start.getUTCMonth();
+  const todayYM = today.getUTCFullYear() * 12 + today.getUTCMonth();
+
+  if (startYM < todayYM) {
+    return clampDate(today.getUTCFullYear(), today.getUTCMonth(), dueDay);
+  }
+  return clampDate(start.getUTCFullYear(), start.getUTCMonth(), dueDay);
+}
+
+export function estimateElapsedInstallments(startDateIso: string, todayIso: string): number {
+  const start = new Date(`${startDateIso}T00:00:00Z`);
+  const today = new Date(`${todayIso}T00:00:00Z`);
+  const diffMonths =
+    (today.getUTCFullYear() - start.getUTCFullYear()) * 12 +
+    (today.getUTCMonth() - start.getUTCMonth());
+  return Math.max(0, diffMonths);
 }
 
 export function computeEmiEndDate(startDateIso: string, totalInstallments: number): string {

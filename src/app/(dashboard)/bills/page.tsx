@@ -23,6 +23,7 @@ import {
   computeEmiEndDate,
   computeInitialDueDate,
   computeInstallmentCount,
+  estimateElapsedInstallments,
   monthlyEquivalent,
   type RecurrenceCycle,
 } from "@/lib/recurrence";
@@ -250,7 +251,7 @@ export default function RecurringCommitmentsPage() {
     const computedEnd =
       type === "emi" && totalInst ? computeEmiEndDate(effectiveStart, totalInst) : endDate || null;
 
-    const nextDueDate = computeInitialDueDate(effectiveStart, day);
+    const nextDueDate = computeInitialDueDate(effectiveStart, day, todayIso);
 
     const supabase = createClient();
     const {
@@ -277,6 +278,7 @@ export default function RecurringCommitmentsPage() {
       due_day: day,
       start_date: effectiveStart,
       end_date: computedEnd,
+      next_due_date: nextDueDate,
       payment_method: paymentMethod,
       linked_account: linkedAccount.trim() || null,
       status: type === "emi" && totalInst && paidInst >= totalInst ? "completed" : status,
@@ -1045,6 +1047,9 @@ export default function RecurringCommitmentsPage() {
                           setEndDate(computeEmiEndDate(nextStart, count));
                         } else if (endDate) {
                           setTotalInstallments(String(computeInstallmentCount(nextStart, endDate)));
+                        }
+                        if (paidInstallments === "0" || !editingId) {
+                          setPaidInstallments(String(estimateElapsedInstallments(nextStart, todayIso)));
                         }
                       }
                     }}
