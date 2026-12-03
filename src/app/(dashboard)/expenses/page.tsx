@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { Plus, Search, Trash2, X } from "lucide-react";
+import { Plus, Search, Trash2, Pencil, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { CATEGORIES } from "@/lib/validation";
 
@@ -28,6 +28,7 @@ export default function ExpensesPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [search, setSearch] = useState("");
   const [showAdd, setShowAdd] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("Food");
@@ -77,7 +78,25 @@ export default function ExpensesPage() {
     };
   }, [loadData]);
 
-  async function handleAdd(e: React.FormEvent) {
+  function openAddModal() {
+    setEditingId(null);
+    setAmount("");
+    setCategory("Food");
+    setNote("");
+    setObligationId("");
+    setShowAdd(true);
+  }
+
+  function openEditModal(t: Transaction) {
+    setEditingId(t.id);
+    setAmount(String(t.amount));
+    setCategory((CATEGORIES.includes(t.category as (typeof CATEGORIES)[number]) ? t.category : "Other") as (typeof CATEGORIES)[number]);
+    setNote(t.note);
+    setObligationId(t.obligation_id ?? "");
+    setShowAdd(true);
+  }
+
+  async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     const num = Number.parseFloat(amount);
     if (!Number.isFinite(num) || num <= 0) return;
@@ -88,16 +107,23 @@ export default function ExpensesPage() {
     } = await supabase.auth.getUser();
     if (!user) return;
 
-    const { error } = await supabase.from("transactions").insert({
-      user_id: user.id,
+    const payload = {
       obligation_id: obligationId || null,
       amount: num,
       category,
       note: note.trim() || category,
-      source: "web",
-    });
+    };
+
+    const { error } = editingId
+      ? await supabase.from("transactions").update(payload).eq("id", editingId)
+      : await supabase.from("transactions").insert({
+          ...payload,
+          user_id: user.id,
+          source: "web",
+        });
 
     if (!error) {
+      setEditingId(null);
       setAmount("");
       setNote("");
       setObligationId("");
@@ -129,7 +155,7 @@ export default function ExpensesPage() {
         <h1 className="text-[22px] font-bold tracking-[-0.3px] text-deep-slate">Expenses</h1>
         <button
           type="button"
-          onClick={() => setShowAdd(true)}
+          onClick={openAddModal}
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-emerald-green text-on-emerald-green text-[13px] font-semibold hover:bg-emerald-deep hover:text-crisp-white transition-colors"
         >
           <Plus className="w-4 h-4" />
@@ -204,25 +230,37 @@ export default function ExpensesPage() {
             >
               <div className="min-w-0">
                 <p className="text-[14px] font-semibold text-deep-slate truncate">{t.note || t.category}</p>
-                <div className="flex flex-wrap items-center gap-2 mt-1">
+                <div className="flex flex-wrap items-center gap-1.5 mt-1">
                   <span className="px-2 py-0.5 rounded-md bg-slate-track text-[11px] font-medium text-slate-muted">
                     {t.category}
                   </span>
-                  {t.obligation_id && (() => {
-                    const card = cards.find((c) => c.id === t.obligation_id);
+                  {(() => {
+                    const card = t.obligation_id ? cards.find((c) => c.id === t.obligation_id) : null;
                     return card ? (
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-tint text-[11px] font-medium text-emerald-deep">
-                        {card.name}{card.last4 ? ` ••${card.last4}` : ""}
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-tint text-[11px] font-semibold text-emerald-deep">
+                        💳 {card.name}{card.last4 ? ` ••${card.last4}` : ""}
                       </span>
-                    ) : null;
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-md bg-soft-off-white border border-slate-border text-[11px] font-medium text-slate-muted">
+                        💵 Cash / UPI
+                      </span>
+                    );
                   })()}
                   <span className="text-[11px] text-slate-muted">via {t.source}</span>
                 </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="text-[14px] font-bold text-deep-slate tabular-nums">
+              <div className="flex items-center gap-1 shrink-0">
+                <span className="text-[14px] font-bold text-deep-slate tabular-nums mr-1">
                   -₹{Number(t.amount).toLocaleString("en-IN")}
                 </span>
+                <button
+                  type="button"
+                  onClick={() => openEditModal(t)}
+                  aria-label="Edit expense"
+                  className="p-1.5 rounded-lg text-slate-muted hover:text-deep-slate hover:bg-slate-track transition-colors"
+                >
+                  <Pencil className="w-4 h-4" />
+                </button>
                 <button
                   type="button"
                   onClick={() => handleDelete(t.id)}
@@ -237,63 +275,77 @@ export default function ExpensesPage() {
         )}
       </section>
 
-      {/* Add Modal */}
+      {/* Add / Edit Modal */}
       {showAdd && (
         <div className="fixed inset-0 bg-deep-slate/40 z-50 flex items-end justify-center">
           <div className="w-full max-w-[390px] bg-crisp-white rounded-t-3xl p-6 flex flex-col gap-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-[18px] font-bold text-deep-slate">Add Expense</h2>
+              <h2 className="text-[18px] font-bold text-deep-slate">
+                {editingId ? "Edit Expense" : "Add Expense"}
+              </h2>
               <button type="button" onClick={() => setShowAdd(false)} className="p-1 text-slate-muted">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <form onSubmit={handleAdd} className="flex flex-col gap-3">
-              <input
-                type="number"
-                step="0.01"
-                min="1"
-                required
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                placeholder="Amount (₹)"
-                className="w-full min-h-12 px-4 rounded-xl border border-slate-border text-[15px] focus:outline-none focus:border-emerald-green"
-              />
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value as (typeof CATEGORIES)[number])}
-                className="w-full min-h-12 px-4 rounded-xl border border-slate-border text-[14px] bg-crisp-white"
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={obligationId}
-                onChange={(e) => setObligationId(e.target.value)}
-                className="w-full min-h-12 px-4 rounded-xl border border-slate-border text-[14px] bg-crisp-white"
-              >
-                <option value="">Paid via: Cash / UPI</option>
-                {cards.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} {c.last4 ? `••${c.last4}` : ""}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="text"
-                maxLength={200}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="Note (e.g., Coffee with Sam)"
-                className="w-full min-h-12 px-4 rounded-xl border border-slate-border text-[14px] focus:outline-none focus:border-emerald-green"
-              />
+            <form onSubmit={handleSave} className="flex flex-col gap-3">
+              <label className="flex flex-col gap-1">
+                <span className="text-[12px] font-medium text-slate-muted">Amount (₹)</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="1"
+                  required
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  placeholder="e.g., 450"
+                  className="w-full min-h-11 px-4 rounded-xl border border-slate-border text-[15px] focus:outline-none focus:border-emerald-green"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[12px] font-medium text-slate-muted">Category</span>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value as (typeof CATEGORIES)[number])}
+                  className="w-full min-h-11 px-4 rounded-xl border border-slate-border text-[14px] bg-crisp-white"
+                >
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[12px] font-medium text-slate-muted">Payment Method</span>
+                <select
+                  value={obligationId}
+                  onChange={(e) => setObligationId(e.target.value)}
+                  className="w-full min-h-11 px-4 rounded-xl border border-slate-border text-[14px] bg-crisp-white"
+                >
+                  <option value="">Cash / UPI</option>
+                  {cards.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      💳 {c.name} {c.last4 ? `••${c.last4}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[12px] font-medium text-slate-muted">Note</span>
+                <input
+                  type="text"
+                  maxLength={200}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="e.g., Coffee with Sam"
+                  className="w-full min-h-11 px-4 rounded-xl border border-slate-border text-[14px] focus:outline-none focus:border-emerald-green"
+                />
+              </label>
               <button
                 type="submit"
-                className="w-full min-h-12 rounded-2xl bg-emerald-green text-on-emerald-green font-semibold text-[15px] hover:bg-emerald-deep hover:text-crisp-white transition-colors"
+                className="w-full min-h-12 mt-1 rounded-2xl bg-emerald-green text-on-emerald-green font-semibold text-[15px] hover:bg-emerald-deep hover:text-crisp-white transition-colors"
               >
-                Save Expense
+                {editingId ? "Update Expense" : "Save Expense"}
               </button>
             </form>
           </div>
